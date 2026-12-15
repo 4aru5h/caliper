@@ -56,33 +56,52 @@
 <link rel="modulepreload" href="assets/moments/liquid-type/moment.js">
 <link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
 <style>
-  /* the hero: the terminal is the window rising out of the lit frame */
-  .hero--centred .hero__window > .ly-piece { width: min(620px, calc(100% - 2 * var(--s-6))); }
+  /* tight editorial vertical rhythm across PC & mobile (override system.css 100vh/200vh locks) */
+  .hero, .section, .section.statement, .section.g2, .footer { height: auto !important; min-height: 0 !important; }
+  .section { padding-block: clamp(56px, 6vw, 88px) !important; }
+  .section.statement { padding-block: clamp(64px, 7vw, 104px) !important; }
+  .footer { padding-top: clamp(56px, 6vw, 88px) !important; }
+
+  /* hero: crisp 2-line headline + terminal visible above the fold on laptops */
+  .hero--centred { padding-top: calc(var(--nav-h, 64px) + clamp(24px, 3vw, 40px)) !important; padding-bottom: clamp(40px, 5vw, 64px) !important; }
+  .hero--centred .hero__c { gap: 16px; }
+  .hero--centred h1 { max-width: 17ch; font-size: clamp(2.1rem, 4.4vw, 3.5rem); line-height: 1.06; }
+  .hero--centred .hero__lead { max-width: 58ch; }
+  .hero--centred .hero__window { margin-top: clamp(24px, 3vw, 36px); height: 320px !important; min-height: 320px; }
+  .hero--centred .hero__window > .ly-piece { width: min(640px, calc(100% - 2 * var(--s-6))); }
   .hero--centred .ly-piece > .ui-term { width: 100%; }
 
-  /* app-frame (sections-library.md, app-frame: the whole recipe) */
-  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  /* findings split-pane: full-width table + zero-overlap evidence callout */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); height: auto !important; min-height: 0 !important; flex: none !important; }
   .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
   .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
   .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
-  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
-  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+  .app > .app__pane--list::after { content: ""; position: absolute; inset: auto 0 0 0; height: 48px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  .app > .app__pane--open { display: flex; flex-direction: column; justify-content: center; overflow: visible; }
+  .app > .app__pane--open::after { display: none; }
+  .app .ui-doc { padding: 24px; display: flex; flex-direction: column; gap: 14px; height: auto !important; width: 100%; }
+  .app .ui-doc__page { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 20px; }
+  .app .ui-doc__text { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; word-break: break-word; }
+  .app .ui-doc__note { position: static !important; inset: auto !important; width: 100% !important; max-width: none !important; transform: none !important; margin: 0 !important; }
   @media (max-width: 1023px) {
-    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .app > .app__pane--list { max-height: 252px; }
-    .app > .app__pane--list::after { display: none; }
+    .app.ui { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 280px; }
     .app .ui-win__side { display: none; }
     .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
     .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
   }
   @media (max-width: 639px) {
-    .app.ui { grid-template-rows: minmax(0, 1fr); }
     .app > .app__pane--list { display: none; }
     .app > .app__pane + .app__pane { border-top: 0; }
   }
-  /* inside the open pane: the served file reads as a file */
-  .app .ui-doc { padding: var(--s-6); }
-  .app .ui-doc__text { font-family: var(--font-mono); font-size: 13px; }
+
+  /* checks 2x2 grid: tight row spacing, centered widgets, no strikethrough on passed checks */
+  #checks .group { margin-bottom: var(--s-7, 32px) !important; }
+  #checks .panel { --p-h: 320px; height: var(--p-h); }
+  #checks .panel .stage { display: flex !important; align-items: center; justify-content: center; padding: 24px; }
+  #checks .panel .stage::after { display: none; }
+  #checks .panel .at-rise, #checks .panel .at-corner { position: static !important; inset: auto !important; transform: none !important; width: 100%; max-width: 380px; margin: 0 auto; }
+  #checks .ui-check.is-done .ui-check__label { text-decoration: none !important; opacity: 1 !important; color: var(--u-ink, inherit); }
 
   /* mobile-native platform polish */
   html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
@@ -92,32 +111,18 @@
   .nav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
   .footer { padding-bottom: max(var(--s-8, 32px), env(safe-area-inset-bottom)); }
 
-  /* the feature group: one panel height */
-  #checks .panel { --p-h: 336px; }
   @media (max-width: 639px) {
-    /* remove excessive 100vh dead voids on phone screens */
-    .section, .section.statement { min-height: auto !important; padding-block: 52px; }
-    .hero--centred { min-height: auto !important; padding-top: calc(var(--nav-h, 56px) + 28px); padding-bottom: 44px; }
-    .hero--centred .hero__window { min-height: 272px; }
+    .section, .section.statement { padding-block: 48px; }
+    .hero--centred { padding-top: calc(var(--nav-h, 56px) + 24px); padding-bottom: 40px; }
+    .hero--centred .hero__window { min-height: 268px; }
     .hero--centred .hero__window > .ly-piece { width: calc(100% - 24px); }
-
-    /* comfortable mobile nav & full-width 48px touch CTAs */
     .nav__actions .btn { padding-inline: 12px; font-size: 13px; min-height: 40px; }
     .btn-row .btn, .closing__cta .btn { min-height: 48px; }
-
-    /* stack the evidence callout cleanly below the .env snippet & wrap long CVSS vector */
-    .app.ui.fill { display: block !important; height: auto !important; min-height: 0 !important; flex: none !important; }
-    .app > .app__pane--open { overflow: visible !important; height: auto !important; }
-    .app > .app__pane::after { display: none; }
-    .app .ui-doc { padding: 14px; display: flex; flex-direction: column; gap: 12px; height: auto !important; }
-    .app .ui-doc__page { padding: 16px; width: 100%; }
-    .app .ui-doc__text { font-size: 12px; overflow-wrap: anywhere; word-break: break-word; }
-    .app .ui-doc__note { position: static !important; inset: auto !important; width: 100% !important; max-width: none !important; transform: none !important; margin: 0; }
-
-    /* balanced card panels & stat alignment on narrow viewports */
-    #checks .panel { --p-h: 256px; }
-    #checks .at-corner { --ax: 16px !important; --ay: 20px !important; right: 16px; }
-    #checks .at-rise { --ax: 16px !important; right: 16px; }
+    .app .ui-doc { padding: 14px; gap: 12px; }
+    .app .ui-doc__page { padding: 16px; }
+    .app .ui-doc__text { font-size: 12px; }
+    #checks .panel { --p-h: auto; min-height: 260px; }
+    #checks .panel .stage { padding: 16px; }
   }
 </style>
 </head>
