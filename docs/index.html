@@ -84,9 +84,41 @@
   .app .ui-doc { padding: var(--s-6); }
   .app .ui-doc__text { font-family: var(--font-mono); font-size: 13px; }
 
+  /* mobile-native platform polish */
+  html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  a, button { touch-action: manipulation; }
+  .btn, .nav__toggle, .pill { user-select: none; -webkit-user-select: none; }
+  .btn:active, .nav__toggle:active { transform: scale(0.98); }
+  .nav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .footer { padding-bottom: max(var(--s-8, 32px), env(safe-area-inset-bottom)); }
+
   /* the feature group: one panel height */
   #checks .panel { --p-h: 336px; }
-  @media (max-width: 639px) { #checks .panel { --p-h: 220px; } }
+  @media (max-width: 639px) {
+    /* remove excessive 100vh dead voids on phone screens */
+    .section, .section.statement { min-height: auto !important; padding-block: 52px; }
+    .hero--centred { min-height: auto !important; padding-top: calc(var(--nav-h, 56px) + 28px); padding-bottom: 44px; }
+    .hero--centred .hero__window { min-height: 272px; }
+    .hero--centred .hero__window > .ly-piece { width: calc(100% - 24px); }
+
+    /* comfortable mobile nav & full-width 48px touch CTAs */
+    .nav__actions .btn { padding-inline: 12px; font-size: 13px; min-height: 40px; }
+    .btn-row .btn, .closing__cta .btn { min-height: 48px; }
+
+    /* stack the evidence callout cleanly below the .env snippet & wrap long CVSS vector */
+    .app.ui.fill { display: block !important; height: auto !important; min-height: 0 !important; flex: none !important; }
+    .app > .app__pane--open { overflow: visible !important; height: auto !important; }
+    .app > .app__pane::after { display: none; }
+    .app .ui-doc { padding: 14px; display: flex; flex-direction: column; gap: 12px; height: auto !important; }
+    .app .ui-doc__page { padding: 16px; width: 100%; }
+    .app .ui-doc__text { font-size: 12px; overflow-wrap: anywhere; word-break: break-word; }
+    .app .ui-doc__note { position: static !important; inset: auto !important; width: 100% !important; max-width: none !important; transform: none !important; margin: 0; }
+
+    /* balanced card panels & stat alignment on narrow viewports */
+    #checks .panel { --p-h: 256px; }
+    #checks .at-corner { --ax: 16px !important; --ay: 20px !important; right: 16px; }
+    #checks .at-rise { --ax: 16px !important; right: 16px; }
+  }
 </style>
 </head>
 <body>
