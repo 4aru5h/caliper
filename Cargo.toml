@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[workspace.dependencies]
+caliper-auditor = { path = "crates/caliper-auditor" }
+caliper-core = { path = "crates/caliper-core" }
+caliper-crawler = { path = "crates/caliper-crawler" }
+caliper-cvss = { path = "crates/caliper-cvss" }
+caliper-engine = { path = "crates/caliper-engine" }
+caliper-network = { path = "crates/caliper-network" }
+caliper-recon = { path = "crates/caliper-recon" }
+caliper-reporter = { path = "crates/caliper-reporter" }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+url = { version = "2.5.9", features = ["serde"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

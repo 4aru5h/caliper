@@ -1,0 +1,20 @@
+[package]
+name = "caliper-reporter"
+description = "Client report and SARIF generation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.23.1"
+caliper-core.workspace = true
+chrono.workspace = true
+maud = "0.27.0"
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+url.workspace = true

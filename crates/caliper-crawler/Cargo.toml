@@ -1,0 +1,25 @@
+[package]
+name = "caliper-crawler"
+description = "Scope-locked web crawler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+caliper-core.workspace = true
+chrono.workspace = true
+html5gum = "0.6"
+regex = "1.11"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip", "brotli", "deflate", "json"] }
+serde_json.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "net"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+url.workspace = true
+webpki-roots = "1.0"
+x509-parser = "0.17"

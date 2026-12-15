@@ -1,0 +1,67 @@
+# Pushing a tag such as v0.1.0 builds the program for each system and drafts a
+# GitHub release with the files. Review the draft, then publish it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, ext: .exe }
+          - { os: macos-latest, target: aarch64-apple-darwin, ext: "" }
+          - { os: macos-latest, target: x86_64-apple-darwin, ext: "" }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, ext: "" }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.ref_name }}
+      TARGET: ${{ matrix.target }}
+      EXT: ${{ matrix.ext }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target "$TARGET"
+      - run: rustup default stable
+      - name: Libraries for the desktop app
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libgl1-mesa-dev
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p caliper-cli -p caliper-desktop --target "$TARGET"
+      - name: Package
+        run: |
+          folder="caliper-$TAG-$TARGET"
+          mkdir "$folder"
+          cp "target/$TARGET/release/caliper$EXT" "target/$TARGET/release/caliper-desktop$EXT" README.md LICENSE "$folder"
+          cp -r assets/fonts "$folder/font-licenses"
+          rm "$folder"/font-licenses/*.woff2
+          tar -czf "$folder.tar.gz" "$folder"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caliper-${{ matrix.target }}
+          path: caliper-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create draft release and upload archives
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "Caliper $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" dist/*.tar.gz --clobber

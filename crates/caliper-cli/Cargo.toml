@@ -1,0 +1,36 @@
+[package]
+name = "caliper-cli"
+description = "Caliper, a security assessment tool for the terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anstream = "1.0.1"
+anstyle = "1.0.15"
+caliper-auditor.workspace = true
+caliper-core.workspace = true
+caliper-crawler.workspace = true
+caliper-engine.workspace = true
+caliper-network.workspace = true
+caliper-recon.workspace = true
+caliper-reporter.workspace = true
+chrono.workspace = true
+clap = { version = "4.5", features = ["derive", "env"] }
+console = "0.16"
+indicatif = "0.18"
+serde.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[bin]]
+name = "caliper"
+path = "src/main.rs"

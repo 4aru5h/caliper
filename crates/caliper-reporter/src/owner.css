@@ -1,0 +1,43 @@
+/* Added to report.css for the monthly owner report, which must fit one page. */
+@page { margin: 12mm 18mm 10mm; @bottom-left { content: none; } @bottom-right { content: none; } }
+
+.owner { font-size: 9.5pt; line-height: 1.5; }
+.owner > header {
+  display: flex; justify-content: space-between; align-items: center; gap: 8mm;
+  padding-bottom: 3mm; border-bottom: 1px solid var(--ink);
+}
+.owner > header p { margin: 0; color: var(--muted); }
+.owner .firm { font-weight: 600; font-size: 11pt; }
+.owner .firm img { display: block; max-height: 11mm; max-width: 50mm; }
+.owner h1 { font-size: 20pt; margin: 4mm 0 1.5mm; }
+.owner h2 { font-size: 11pt; letter-spacing: 0; margin-bottom: 1mm; }
+.owner .lead { font-size: 11.5pt; margin-bottom: 3mm; }
+.owner section { margin-bottom: 3.5mm; break-inside: avoid; }
+.owner .small { font-size: 8.5pt; color: var(--muted); }
+.owner ul { list-style: none; padding: 0; margin: 0; }
+.owner .plain { display: flex; flex-wrap: wrap; gap: 1mm 8mm; }
+.owner .notes { display: grid; grid-template-columns: 34mm 1fr; gap: 1.2mm 4mm; margin: 0; }
+.owner dt { font-weight: 600; color: var(--ink); }
+.owner .decision { background: var(--wash); padding: 3mm 4mm; }
+.owner .decision p { margin: 0; }
+.owner .items { border-top: 1px solid var(--line); }
+.owner .items li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 6mm;
+  padding: 1.1mm 0; border-bottom: 1px solid var(--line);
+}
+.owner .items p { margin: 0; }
+.owner .items + .small { margin: 1mm 0 0; }
+.owner .urgency { white-space: nowrap; font-weight: 600; }
+.owner .now { color: #8a1c1c; }
+.owner .soon { color: #7d6110; }
+.owner .later { color: #2c647a; }
+.owner footer { border-top: 1px solid var(--line); padding-top: 2mm; font-size: 8pt; color: var(--muted); }
+.owner footer p { margin: 0; max-width: none; }
+
+@media screen {
+  .owner { font-size: 15px; max-width: 820px; margin: 0 auto; padding: 32px 24px; }
+  .owner main { max-width: none; padding: 0; margin: 0; }
+}
+@media screen and (max-width: 600px) {
+  .owner .notes { grid-template-columns: 1fr; }
+}

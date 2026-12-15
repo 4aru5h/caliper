@@ -1,0 +1,26 @@
+# Rust build artifacts
+/target/
+**/*.rs.bk
+*.pdb
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Generated local scan outputs & client reports
+/reports/
+*.scan.json
+*.caliper.json
+# Projects saved before the rename to Caliper
+*.bastion.json
+# Copies made before converting a project to format 2
+*.json.v1.bak
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

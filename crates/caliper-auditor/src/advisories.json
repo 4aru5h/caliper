@@ -1,0 +1,3944 @@
+{
+  "angular": [
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-28hp-fgcr-2r4h",
+      "ranges": [
+        {
+          "fixed": "1.6.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting via JSONP"
+    },
+    {
+      "cve": "CVE-2023-26117",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-2qqx-w9hr-q5gx",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "angular vulnerable to regular expression denial of service via the $resource service"
+    },
+    {
+      "cve": "CVE-2023-26116",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-2vrf-hf26-jrp5",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "angular vulnerable to regular expression denial of service via the angular.copy() utility"
+    },
+    {
+      "cve": "CVE-2024-21490",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-4w4v-5hc9-xrr2",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "1.3.0",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "angular vulnerable to super-linear runtime due to backtracking"
+    },
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:L",
+      "id": "GHSA-5cp4-xmrw-59wf",
+      "ranges": [
+        {
+          "fixed": "1.8.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS via JQLite DOM manipulation functions in AngularJS"
+    },
+    {
+      "cve": "CVE-2026-11998",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:L/A:L",
+      "id": "GHSA-7x27-g8rg-x87w",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "1.2.0-rc.3",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "Angular's deprecated package has a Cross-Site Scripting issue"
+    },
+    {
+      "cve": "CVE-2019-10768",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+      "id": "GHSA-89mq-4x47-5v83",
+      "ranges": [
+        {
+          "fixed": "1.7.9",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "angular Prototype Pollution vulnerability"
+    },
+    {
+      "cve": "CVE-2025-0716",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:L",
+      "id": "GHSA-j58c-ww9w-pwp5",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "AngularJS improperly sanitizes SVG elements"
+    },
+    {
+      "cve": "CVE-2022-25844",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-m2h2-264f-f486",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "1.7.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "angular vulnerable to regular expression denial of service (ReDoS)"
+    },
+    {
+      "cve": "CVE-2024-8372",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:L",
+      "id": "GHSA-m9gf-397r-hwpg",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "1.3.0-rc.4",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "AngularJS allows attackers to bypass common image source restrictions"
+    },
+    {
+      "cve": "CVE-2020-7676",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-mhp6-pxh8-r675",
+      "ranges": [
+        {
+          "fixed": "1.8.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Angular vulnerable to Cross-site Scripting"
+    },
+    {
+      "cve": "CVE-2024-8373",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:L",
+      "id": "GHSA-mqm9-c95h-x2p6",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "AngularJS allows attackers to bypass common image source restrictions"
+    },
+    {
+      "cve": "CVE-2022-25869",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-prc3-vjfx-vhm9",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "Angular (deprecated package) Cross-site Scripting"
+    },
+    {
+      "cve": "CVE-2023-26118",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-qwqh-hm9m-p5hr",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.8.3"
+        }
+      ],
+      "summary": "angular vulnerable to regular expression denial of service via the <input type=\"url\"> element"
+    },
+    {
+      "cve": "CVE-2019-14863",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-r5fx-8r73-v86c",
+      "ranges": [
+        {
+          "fixed": "1.5.0-beta.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "AngularJS Cross-site Scripting due to failure to sanitize `xlink.href` attributes"
+    }
+  ],
+  "axios": [
+    {
+      "cve": "CVE-2026-44494",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:H/A:N",
+      "id": "GHSA-35jp-ww65-95wh",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "axios Vulnerable to Full Man-in-the-Middle via Prototype Pollution Gadget in `config.proxy`"
+    },
+    {
+      "cve": "CVE-2026-44495",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:L",
+      "id": "GHSA-3g43-6gmg-66jw",
+      "ranges": [
+        {
+          "fixed": "1.15.2",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.19.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "axios Vulnerable to Credential Theft and Response Hijacking via Prototype Pollution Gadget in Config Merge"
+    },
+    {
+      "cve": "CVE-2025-62718",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "id": "GHSA-3p68-rc4w-qgx5",
+      "ranges": [
+        {
+          "fixed": "1.15.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios has a NO_PROXY Hostname Normalization Bypass that Leads to SSRF"
+    },
+    {
+      "cve": "CVE-2026-101898",
+      "cvss": null,
+      "id": "GHSA-3pq3-5fj3-cg6v",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.13.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: HTTP/2 adapter bypasses configured DNS lookup and proxy controls"
+    },
+    {
+      "cve": "CVE-2026-42044",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:H/A:N",
+      "id": "GHSA-3w6x-2g7m-8v23",
+      "ranges": [
+        {
+          "fixed": "1.15.2",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Invisible JSON Response Tampering via Prototype Pollution Gadget in `parseReviver`"
+    },
+    {
+      "cve": "CVE-2026-67313",
+      "cvss": null,
+      "id": "GHSA-42h9-826w-cgv3",
+      "ranges": [
+        {
+          "fixed": "0.33.0",
+          "introduced": "0.28.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Excessive recursion in formDataToJSON can cause denial of service"
+    },
+    {
+      "cve": "CVE-2019-10742",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-42xw-2xvc-qx8m",
+      "ranges": [
+        {
+          "fixed": "0.18.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Denial of Service in axios"
+    },
+    {
+      "cve": "CVE-2026-25639",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-43fc-jf86-j433",
+      "ranges": [
+        {
+          "fixed": "1.13.5",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.30.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios is Vulnerable to Denial of Service via __proto__ Key in mergeConfig"
+    },
+    {
+      "cve": "CVE-2026-42037",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "id": "GHSA-445q-vr5w-6q77",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: CRLF Injection in multipart/form-data body via unsanitized blob.type in formDataToStream"
+    },
+    {
+      "cve": "CVE-2026-101899",
+      "cvss": null,
+      "id": "GHSA-44g4-m2mj-wpvx",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.15.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: CIDR-form NO_PROXY entries are ignored, causing proxy exclusion bypass for internal IP ranges"
+    },
+    {
+      "cve": "CVE-2025-58754",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-4hjh-wcwx-xvwj",
+      "ranges": [
+        {
+          "fixed": "1.12.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.30.2",
+          "introduced": "0.28.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios is vulnerable to DoS attack through lack of data size check"
+    },
+    {
+      "cve": "CVE-2026-101900",
+      "cvss": null,
+      "id": "GHSA-4hqw-qxg8-jxx2",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.12.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Fetch Adapter Header Injection via Inherited FormData getHeaders"
+    },
+    {
+      "cve": "CVE-2020-28168",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "id": "GHSA-4w2v-q235-vp99",
+      "ranges": [
+        {
+          "fixed": "0.21.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios vulnerable to Server-Side Request Forgery"
+    },
+    {
+      "cve": "CVE-2026-101901",
+      "cvss": null,
+      "id": "GHSA-542g-h47m-68v8",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.13.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Denial of Service via Unhandled 'error' Event in HTTP/2 ClientHttp2Session Initialization"
+    },
+    {
+      "cve": "CVE-2026-42034",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-5c9x-8gcm-mpgx",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios' HTTP adapter-streamed uploads bypass maxBodyLength when maxRedirects: 0"
+    },
+    {
+      "cve": "CVE-2026-42039",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-62hf-57xw-28j9",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: unbounded recursion in toFormData causes DoS via deeply nested request data"
+    },
+    {
+      "cve": "CVE-2026-44489",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "id": "GHSA-654m-c8p4-x5fp",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.15.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios has a Patch Bypass: Proxy-Authorization Header Injection via Prototype Pollution — Incomplete Null-Prototype Fix"
+    },
+    {
+      "cve": "CVE-2026-42035",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "id": "GHSA-6chq-wfr3-2hj9",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Header Injection via Prototype Pollution"
+    },
+    {
+      "cve": "CVE-2026-44488",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-777c-7fjr-54vf",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.7.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Allocation of Resources Without Limits or Throttling in Axios"
+    },
+    {
+      "cve": "CVE-2026-67319",
+      "cvss": null,
+      "id": "GHSA-7q8q-rj6j-mhjq",
+      "ranges": [
+        {
+          "fixed": "0.33.0",
+          "introduced": "0.8.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Nested axios option objects can consume polluted prototype values"
+    },
+    {
+      "cve": "CVE-2026-44490",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:L",
+      "id": "GHSA-898c-q2cr-xwhg",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.32.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "axios has DoS & Header Injection via Prototype Pollution Read-Side Gadgets in axios merge functions"
+    },
+    {
+      "cve": "CVE-2024-39338",
+      "cvss": null,
+      "id": "GHSA-8hc4-vh64-cxmj",
+      "ranges": [
+        {
+          "fixed": "1.7.4",
+          "introduced": "1.3.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Server-Side Request Forgery in axios"
+    },
+    {
+      "cve": "CVE-2026-101902",
+      "cvss": null,
+      "id": "GHSA-9fr6-4gfg-395g",
+      "ranges": [
+        {
+          "fixed": "0.34.0",
+          "introduced": "0.27.2",
+          "last_affected": null
+        },
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Prototype-Pollution Gadget in the Default Instance Allows Inherited Object.prototype.method to Override HTTP Method"
+    },
+    {
+      "cve": "CVE-2026-101903",
+      "cvss": null,
+      "id": "GHSA-c29m-xwm3-cm6r",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.16.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: ReDoS in fromDataURI data: URL parser freezes the Node event loop (DoS)"
+    },
+    {
+      "cve": "CVE-2021-3749",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-cph5-m8f7-6c5x",
+      "ranges": [
+        {
+          "fixed": "0.21.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "axios Inefficient Regular Expression Complexity vulnerability"
+    },
+    {
+      "cve": "CVE-2026-67315",
+      "cvss": null,
+      "id": "GHSA-f4gw-2p7v-4548",
+      "ranges": [
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.15.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.33.0",
+          "introduced": "0.31.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: NO_PROXY bypass for 0.0.0.0 local addresses in axios"
+    },
+    {
+      "cve": "CVE-2026-40175",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "id": "GHSA-fvcv-3m26-pcqx",
+      "ranges": [
+        {
+          "fixed": "1.15.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios has Unrestricted Cloud Metadata Exfiltration via Header Injection Chain"
+    },
+    {
+      "cve": "CVE-2026-67320",
+      "cvss": null,
+      "id": "GHSA-gcfj-64vw-6mp9",
+      "ranges": [
+        {
+          "fixed": "0.33.0",
+          "introduced": "0.31.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.15.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios Node HTTP adapter can use an inherited proxy after interceptor config cloning"
+    },
+    {
+      "cve": "CVE-2026-67321",
+      "cvss": null,
+      "id": "GHSA-hcpx-6fm6-wx23",
+      "ranges": [
+        {
+          "fixed": "0.33.0",
+          "introduced": "0.31.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.15.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios form serializer maxDepth bypass via {} metatoken"
+    },
+    {
+      "cve": "CVE-2026-44496",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-hfxv-24rg-xrqf",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.32.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Regular Expression Denial of Service (ReDoS) via Cookie Name Injection"
+    },
+    {
+      "cve": "CVE-2026-44486",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "id": "GHSA-j5f8-grm9-p9fc",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.32.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Proxy-Authorization header leaks to redirect target when proxy is re-evaluated to direct connection"
+    },
+    {
+      "cve": "CVE-2026-101904",
+      "cvss": null,
+      "id": "GHSA-j8rh-479h-cp32",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Header Injection via Inherited headers After Minimal Interceptor"
+    },
+    {
+      "cve": "CVE-2026-67317",
+      "cvss": null,
+      "id": "GHSA-jqh4-m9w3-8hp9",
+      "ranges": [
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.7.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Fetch adapter `ReadableStream` uploads bypass `maxBodyLength`"
+    },
+    {
+      "cve": "CVE-2025-27152",
+      "cvss": null,
+      "id": "GHSA-jr5f-v2jv-69x6",
+      "ranges": [
+        {
+          "fixed": "1.8.2",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.30.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "axios Requests Vulnerable To Possible SSRF and Credential Leakage via Absolute URL"
+    },
+    {
+      "cve": "CVE-2026-42038",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:N/A:N",
+      "id": "GHSA-m7pr-hjqh-92cm",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: no_proxy bypass via IP alias allows SSRF"
+    },
+    {
+      "cve": "CVE-2026-101905",
+      "cvss": null,
+      "id": "GHSA-m8m8-qj5v-23w3",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.15.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Node HTTP adapter prototype-pollution gadget allows request socket hijack via inherited createConnection"
+    },
+    {
+      "cve": "CVE-2026-101906",
+      "cvss": null,
+      "id": "GHSA-mghh-pgcx-3jjj",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.15.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: ReDoS (O(N²)) in shouldBypassProxy host normalization, reachable via untrusted redirect Location"
+    },
+    {
+      "cve": "CVE-2026-67316",
+      "cvss": null,
+      "id": "GHSA-mmx7-hfxf-jppx",
+      "ranges": [
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.33.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Prototype pollution gadgets can alter axios request construction"
+    },
+    {
+      "cve": "CVE-2026-67318",
+      "cvss": null,
+      "id": "GHSA-mwf2-3pr3-8698",
+      "ranges": [
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.13.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: HTTP/2 streamed uploads bypass `maxBodyLength`"
+    },
+    {
+      "cve": "CVE-2026-44487",
+      "cvss": null,
+      "id": "GHSA-p92q-9vqr-4j8v",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.32.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Proxy-Authorization Credential Leak to Origin Server Across HTTP-to-HTTPS Redirect in Axios Node.js HTTP Adapter"
+    },
+    {
+      "cve": "CVE-2026-42033",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "id": "GHSA-pf86-5x62-jrwf",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Prototype Pollution Gadgets - Response Tampering, Data Exfiltration, and Request Hijacking"
+    },
+    {
+      "cve": "CVE-2026-44492",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:N/A:N",
+      "id": "GHSA-pjwm-pj3p-43mv",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "1.15.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.32.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "axios's shouldBypassProxy does not recognize IPv4-mapped IPv6 addresses, allowing NO_PROXY bypass (incomplete fix for CVE-2025-62718)"
+    },
+    {
+      "cve": "CVE-2026-67312",
+      "cvss": null,
+      "id": "GHSA-pmv8-rq9r-6j72",
+      "ranges": [
+        {
+          "fixed": "0.33.0",
+          "introduced": "0.28.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Deep formToJSON Key Recursion Can Cause Denial of Service"
+    },
+    {
+      "cve": "CVE-2026-42043",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N",
+      "id": "GHSA-pmwg-cvhr-8vh7",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Incomplete Fix for CVE-2025-62718 — NO_PROXY Protection Bypassed via RFC 1122 Loopback Subnet (127.0.0.0/8) in Axios 1.15.0"
+    },
+    {
+      "cve": "CVE-2026-42264",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "id": "GHSA-q8qp-cvcw-x6jj",
+      "ranges": [
+        {
+          "fixed": "1.15.2",
+          "introduced": "1.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios has prototype pollution read-side gadgets in HTTP adapter that allow credential injection and request hijacking"
+    },
+    {
+      "cve": "CVE-2026-39865",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-qj83-cq47-w5f8",
+      "ranges": [
+        {
+          "fixed": "1.13.2",
+          "introduced": "1.13.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios HTTP/2 Session Cleanup State Corruption Vulnerability"
+    },
+    {
+      "cve": "CVE-2026-101907",
+      "cvss": null,
+      "id": "GHSA-r4gj-5m52-g5wh",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.17.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: maxRedirects: 0 is not enforced by the fetch adapter, allowing redirect-based SSRF"
+    },
+    {
+      "cve": "CVE-2026-42036",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-vf2m-468p-8v99",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: HTTP adapter streamed responses bypass maxContentLength"
+    },
+    {
+      "cve": "CVE-2026-101908",
+      "cvss": null,
+      "id": "GHSA-vh66-26gq-q6x8",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.7.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Prototype pollution gadget in fetch adapter can alter outbound requests"
+    },
+    {
+      "cve": "CVE-2026-42041",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "id": "GHSA-w9j2-pvgh-6h63",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Authentication Bypass via Prototype Pollution Gadget in `validateStatus` Merge Strategy"
+    },
+    {
+      "cve": "CVE-2023-45857",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
+      "id": "GHSA-wf5p-g6vw-rhxx",
+      "ranges": [
+        {
+          "fixed": "1.6.0",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.28.0",
+          "introduced": "0.8.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios Cross-Site Request Forgery Vulnerability"
+    },
+    {
+      "cve": "CVE-2026-101909",
+      "cvss": null,
+      "id": "GHSA-x97p-jq2g-jp4f",
+      "ranges": [
+        {
+          "fixed": "0.34.0",
+          "introduced": "0.28.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "1.20.0",
+          "introduced": "1.15.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Prototype Pollution Gadget in axios toFormData Options"
+    },
+    {
+      "cve": "CVE-2026-42040",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:N",
+      "id": "GHSA-xhjh-pmcv-23jw",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Null Byte Injection via Reverse-Encoding in AxiosURLSearchParams"
+    },
+    {
+      "cve": "CVE-2026-67314",
+      "cvss": null,
+      "id": "GHSA-xj6q-8x83-jv6g",
+      "ranges": [
+        {
+          "fixed": "1.18.0",
+          "introduced": "1.15.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: Prototype pollution auth subfields can inject Basic auth"
+    },
+    {
+      "cve": "CVE-2026-42042",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+      "id": "GHSA-xx6v-rp6x-q39c",
+      "ranges": [
+        {
+          "fixed": "1.15.1",
+          "introduced": "1.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "0.31.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Axios: XSRF Token Cross-Origin Leakage via Prototype Pollution Gadget in `withXSRFToken` Boolean Coercion"
+    }
+  ],
+  "bootstrap": [
+    {
+      "cve": "CVE-2018-20676",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-3mgp-fx93-9xv5",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS vulnerability that affects bootstrap"
+    },
+    {
+      "cve": "CVE-2018-14040",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-3wqf-4x89-9g79",
+      "ranges": [
+        {
+          "fixed": "4.1.2",
+          "introduced": "4.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.4.0",
+          "introduced": "2.3.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Bootstrap vulnerable to Cross-Site Scripting (XSS)"
+    },
+    {
+      "cve": "CVE-2016-10735",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-4p24-vmcr-4gqj",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "2.0.4",
+          "last_affected": null
+        },
+        {
+          "fixed": "4.0.0-beta.2",
+          "introduced": "4.0.0-beta",
+          "last_affected": null
+        }
+      ],
+      "summary": "Bootstrap Cross-site Scripting vulnerability"
+    },
+    {
+      "cve": "CVE-2018-14042",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-7mvr-5x2g-wfc8",
+      "ranges": [
+        {
+          "fixed": "4.1.2",
+          "introduced": "4.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.4.0",
+          "introduced": "2.3.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Bootstrap Cross-site Scripting vulnerability"
+    },
+    {
+      "cve": "CVE-2019-8331",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-9v3m-8fp8-mj99",
+      "ranges": [
+        {
+          "fixed": "4.3.1",
+          "introduced": "4.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.4.1",
+          "introduced": "3.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Bootstrap Vulnerable to Cross-Site Scripting"
+    },
+    {
+      "cve": "CVE-2026-141416",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-hhp5-vh47-5858",
+      "ranges": [
+        {
+          "fixed": "6.0.0-alpha.2",
+          "introduced": "6.0.0-alpha.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Bootstrap: Datepicker data API turns a sanitizer-preserved `data-bs-vcp-options` attribute into executable calendar HTML"
+    },
+    {
+      "cve": "CVE-2018-20677",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-ph58-4vrj-w6hr",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "bootstrap Cross-site Scripting vulnerability"
+    },
+    {
+      "cve": "CVE-2026-141468",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-pj28-6c95-2682",
+      "ranges": [
+        {
+          "fixed": "6.0.0-alpha.2",
+          "introduced": "6.0.0-alpha.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Bootstrap: The Toggler plugin turns sanitizer-approved `data-*` attributes into an executable inline event handler"
+    },
+    {
+      "cve": "CVE-2018-14041",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-pj7m-g53m-7638",
+      "ranges": [
+        {
+          "fixed": "4.1.2",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Bootstrap Cross-site Scripting vulnerability"
+    },
+    {
+      "cve": "CVE-2025-1647",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L",
+      "id": "GHSA-q58r-hwc8-rm9j",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "3.4.1",
+          "last_affected": "3.4.1"
+        }
+      ],
+      "summary": "Bootstrap Vulnerable to Cross-Site Scripting in its Popover and Tooltip Components"
+    },
+    {
+      "cve": "CVE-2024-6485",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:L/A:L",
+      "id": "GHSA-vxmc-5x29-h64v",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "1.4.0",
+          "last_affected": "3.4.1"
+        }
+      ],
+      "summary": "Bootstrap Cross-Site Scripting (XSS) vulnerability for data-* attributes"
+    }
+  ],
+  "bootstrap-table": [
+    {
+      "cve": "CVE-2022-1726",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:H/I:L/A:L",
+      "id": "GHSA-grw5-g9h2-wpg8",
+      "ranges": [
+        {
+          "fixed": "1.20.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site Scripting in bootstrap-table"
+    },
+    {
+      "cve": "CVE-2021-23472",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N",
+      "id": "GHSA-mw6q-98mp-g8g8",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.19.0"
+        }
+      ],
+      "summary": "Cross-site Scripting in bootstrap-table"
+    }
+  ],
+  "chart.js": [
+    {
+      "cve": "CVE-2020-7746",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-h68q-55jf-x68w",
+      "ranges": [
+        {
+          "fixed": "2.9.4",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype pollution in chart.js"
+    }
+  ],
+  "ckeditor4": [
+    {
+      "cve": "CVE-2022-24728",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-4fc4-4p5g-6w89",
+      "ranges": [
+        {
+          "fixed": "4.18.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site Scripting in CKEditor4"
+    },
+    {
+      "cve": "CVE-2020-27193",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-4m44-5j2g-xf64",
+      "ranges": [
+        {
+          "fixed": "4.15.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Improper Neutralization of Input During Web Page Generation in CKEditor4"
+    },
+    {
+      "cve": "CVE-2021-32808",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:L/A:N",
+      "id": "GHSA-6226-h7ff-ch6c",
+      "ranges": [
+        {
+          "fixed": "4.16.2",
+          "introduced": "4.13.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Widget feature vulnerability allowing to execute JavaScript code using undo functionality"
+    },
+    {
+      "cve": "CVE-2024-43411",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:H/UI:R/S:U/C:L/I:L/A:N",
+      "id": "GHSA-6v96-m24v-f58j",
+      "ranges": [
+        {
+          "fixed": "4.25.0",
+          "introduced": "4.22.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "CKEditor4 low-risk cross-site scripting (XSS) vulnerability linked to potential domain takeover"
+    },
+    {
+      "cve": "CVE-2021-32809",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:L/I:L/A:N",
+      "id": "GHSA-7889-rm5j-hpgg",
+      "ranges": [
+        {
+          "fixed": "4.16.2",
+          "introduced": "4.5.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Clipboard feature vulnerability allowing to inject arbitrary HTML into the editor using paste functionality"
+    },
+    {
+      "cve": "CVE-2021-41165",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:L/A:L",
+      "id": "GHSA-7h26-63m7-qhf2",
+      "ranges": [
+        {
+          "fixed": "4.17.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "HTML comments vulnerability allowing to execute JavaScript code"
+    },
+    {
+      "cve": "CVE-2024-43407",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-7r32-vfj5-c2jv",
+      "ranges": [
+        {
+          "fixed": "4.25.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Code Snippet GeSHi plugin in CKEditor 4 has reflected cross-site scripting (XSS) vulnerability"
+    },
+    {
+      "cve": "CVE-2024-24815",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-fq6h-4g8v-qqvm",
+      "ranges": [
+        {
+          "fixed": "4.24.0-lts",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "CKEditor4 Cross-site Scripting vulnerability caused by incorrect CDATA detection"
+    },
+    {
+      "cve": "CVE-2021-37695",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:U/C:H/I:H/A:N",
+      "id": "GHSA-m94c-37g6-cjhc",
+      "ranges": [
+        {
+          "fixed": "4.16.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Fake objects feature vulnerability allowing to execute JavaScript code using malformed HTML."
+    },
+    {
+      "cve": "CVE-2024-24816",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-mw2c-vx6j-mg76",
+      "ranges": [
+        {
+          "fixed": "4.24.0-lts",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "CKEditor4 Cross-site Scripting vulnerability in samples with enabled the preview feature"
+    },
+    {
+      "cve": "CVE-2021-41164",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:L/A:L",
+      "id": "GHSA-pvmx-g8h5-cprj",
+      "ranges": [
+        {
+          "fixed": "4.17.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Advanced Content Filter (ACF) vulnerability allowing to execute JavaScript code using malformed HTML"
+    },
+    {
+      "cve": "CVE-2021-33829",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-rgx6-rjj4-c388",
+      "ranges": [
+        {
+          "fixed": "4.16.1",
+          "introduced": "4.14.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "ckeditor4 vulnerable to cross-site scripting"
+    },
+    {
+      "cve": "CVE-2020-9281",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-vcjf-mgcg-jxjq",
+      "ranges": [
+        {
+          "fixed": "4.14.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "CKEditor 4.0 vulnerability in the HTML Data Processor"
+    },
+    {
+      "cve": "CVE-2023-4771",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-wh5w-82f3-wrxh",
+      "ranges": [
+        {
+          "fixed": "4.24.0-lts",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "CKEditor cross-site scripting vulnerability in AJAX sample"
+    },
+    {
+      "cve": "CVE-2021-26272",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+      "id": "GHSA-wpvm-wqr4-p7cw",
+      "ranges": [
+        {
+          "fixed": "4.16.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Inclusion of Functionality from Untrusted Control Sphere in CKEditor 4"
+    }
+  ],
+  "datatables.net": [
+    {
+      "cve": "CVE-2021-23445",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-h73q-5wmj-q8pj",
+      "ranges": [
+        {
+          "fixed": "1.11.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross site scripting in datatables.net"
+    },
+    {
+      "cve": "CVE-2020-28458",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L",
+      "id": "GHSA-m7j4-fhg6-xf5v",
+      "ranges": [
+        {
+          "fixed": "1.10.22",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "datatables.net vulnerable to Prototype Pollution due to incomplete fix"
+    }
+  ],
+  "dompurify": [
+    {
+      "cve": "CVE-2026-65903",
+      "cvss": null,
+      "id": "GHSA-39q2-94rc-95cp",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify's ADD_TAGS function form bypasses FORBID_TAGS due to short-circuit evaluation"
+    },
+    {
+      "cve": "CVE-2026-75838",
+      "cvss": null,
+      "id": "GHSA-55q2-fjhq-7xh7",
+      "ranges": [
+        {
+          "fixed": "3.4.13",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: IN_PLACE hook removal leaves a detached subtree executable, causing XSS"
+    },
+    {
+      "cve": "CVE-2020-26870",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-63q7-h895-m982",
+      "ranges": [
+        {
+          "fixed": "2.0.17",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site Scripting in dompurify"
+    },
+    {
+      "cve": "CVE-2026-109345",
+      "cvss": null,
+      "id": "GHSA-6688-9rhm-gjv2",
+      "ranges": [
+        {
+          "fixed": "3.4.16",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: IN_PLACE returns a force-removed rawtext root whose text carries attacker markup — pure HTML reparse executes"
+    },
+    {
+      "cve": "CVE-2026-65902",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-76mc-f452-cxcm",
+      "ranges": [
+        {
+          "fixed": "3.4.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: Hook mutation of `data.allowedTags` / `data.allowedAttributes` permanently pollutes `DEFAULT_ALLOWED_TAGS` / `DEFAULT_ALLOWED_ATTR`"
+    },
+    {
+      "cve": "CVE-2026-47423",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:L/A:N",
+      "id": "GHSA-87xg-pxx2-7hvx",
+      "ranges": [
+        {
+          "fixed": "3.4.5",
+          "introduced": "3.4.4",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify XSS via selectedcontent re-clone"
+    },
+    {
+      "cve": "CVE-2019-25155",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-8hgg-xxm5-3873",
+      "ranges": [
+        {
+          "fixed": "1.0.11",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify Open Redirect vulnerability"
+    },
+    {
+      "cve": "CVE-2026-66010",
+      "cvss": null,
+      "id": "GHSA-c2j3-45gr-mqc4",
+      "ranges": [
+        {
+          "fixed": "3.4.12",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: `CUSTOM_ELEMENT_HANDLING` bypasses `afterSanitizeElements` for allowed custom elements."
+    },
+    {
+      "cve": "CVE-2026-116802",
+      "cvss": null,
+      "id": "GHSA-c6gr-qvv4-5v3f",
+      "ranges": [
+        {
+          "fixed": "3.4.17",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: SMIL attributeName=href guard is skipped when PARSER_MEDIA_TYPE is application/xhtml+xml"
+    },
+    {
+      "cve": "CVE-2026-116804",
+      "cvss": null,
+      "id": "GHSA-cg2g-xh64-v4q7",
+      "ranges": [
+        {
+          "fixed": "3.4.17",
+          "introduced": "3.4.4",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify SAFE_FOR_TEMPLATES bypass: split template expressions survive in attached shadow root content on DOM output modes"
+    },
+    {
+      "cve": "CVE-2019-16728",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-chqj-j4fh-rw7m",
+      "ranges": [
+        {
+          "fixed": "2.0.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in dompurify"
+    },
+    {
+      "cve": "CVE-2026-65913",
+      "cvss": null,
+      "id": "GHSA-cj63-jhhr-wcxv",
+      "ranges": [
+        {
+          "fixed": "3.3.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify USE_PROFILES prototype pollution allows event handlers"
+    },
+    {
+      "cve": "CVE-2026-65912",
+      "cvss": null,
+      "id": "GHSA-cjmm-f4jc-qw8r",
+      "ranges": [
+        {
+          "fixed": "3.3.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify ADD_ATTR predicate skips URI validation"
+    },
+    {
+      "cve": "CVE-2026-65898",
+      "cvss": null,
+      "id": "GHSA-cmwh-pvxp-8882",
+      "ranges": [
+        {
+          "fixed": "3.4.11",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: Permanent `ALLOWED_ATTR` pollution via `setConfig()` bypassing the hook clone-guard (incomplete fix of the 3.4.7 hook-pollution patch)"
+    },
+    {
+      "cve": "CVE-2026-41239",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N",
+      "id": "GHSA-crv5-9vww-q3g8",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "1.0.10",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify has a SAFE_FOR_TEMPLATES bypass in RETURN_DOM mode"
+    },
+    {
+      "cve": "CVE-2026-65900",
+      "cvss": null,
+      "id": "GHSA-gvmj-g25r-r7wr",
+      "ranges": [
+        {
+          "fixed": "3.4.8",
+          "introduced": "3.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: SAFE_FOR_TEMPLATES bypass - template expressions survive sanitization inside <template> content when using DOM output modes"
+    },
+    {
+      "cve": "CVE-2024-47875",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:H/A:H",
+      "id": "GHSA-gx9m-whjm-85jf",
+      "ranges": [
+        {
+          "fixed": "2.5.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.1.3",
+          "introduced": "3.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMpurify has a nesting-based mXSS"
+    },
+    {
+      "cve": "CVE-2026-41240",
+      "cvss": null,
+      "id": "GHSA-h7mw-gpvr-xq4m",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: FORBID_TAGS bypassed by function-based ADD_TAGS predicate (asymmetry with FORBID_ATTR fix)"
+    },
+    {
+      "cve": "CVE-2026-65914",
+      "cvss": null,
+      "id": "GHSA-h8r8-wccr-v5f2",
+      "ranges": [
+        {
+          "fixed": "3.3.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify is vulnerable to mutation-XSS via Re-Contextualization"
+    },
+    {
+      "cve": "CVE-2026-49458",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-hpcv-96wg-7vj8",
+      "ranges": [
+        {
+          "fixed": "3.4.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: Cross-realm IN_PLACE sanitization leaves executable markup intact via realm-bound `instanceof` checks"
+    },
+    {
+      "cve": "CVE-2026-144292",
+      "cvss": null,
+      "id": "GHSA-hrxw-jjj6-2g2j",
+      "ranges": [
+        {
+          "fixed": "3.5.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify SAFE_FOR_TEMPLATES bypass: nested <form> makes a template expression reassemble when sanitized output is reparsed"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-mjjq-c88q-qhr6",
+      "ranges": [
+        {
+          "fixed": "2.0.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in dompurify"
+    },
+    {
+      "cve": "CVE-2024-45801",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:H/A:L",
+      "id": "GHSA-mmhx-hmjr-r674",
+      "ranges": [
+        {
+          "fixed": "2.5.4",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.1.3",
+          "introduced": "3.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify allows tampering by prototype pollution"
+    },
+    {
+      "cve": "CVE-2026-116803",
+      "cvss": null,
+      "id": "GHSA-mrv2-3pqr-j5jr",
+      "ranges": [
+        {
+          "fixed": "3.4.17",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify IN_PLACE: hook that removes a parent or sibling leaves the detached subtree's event handlers armed (incomplete fix for GHSA-p98j-92pf-mc4p)"
+    },
+    {
+      "cve": "CVE-2024-48910",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+      "id": "GHSA-p3vf-v8qc-cwcr",
+      "ranges": [
+        {
+          "fixed": "2.4.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify vulnerable to tampering by prototype polution"
+    },
+    {
+      "cve": "CVE-2026-109344",
+      "cvss": null,
+      "id": "GHSA-p98j-92pf-mc4p",
+      "ranges": [
+        {
+          "fixed": "3.4.16",
+          "introduced": "3.4.13",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: IN_PLACE: node-removing afterSanitize hook leaves detached subtree event handlers armed, causing DOM XSS"
+    },
+    {
+      "cve": "CVE-2026-140391",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-qm7q-q8h9-jg8q",
+      "ranges": [
+        {
+          "fixed": "3.4.18",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: SAFE_FOR_TEMPLATES bypass: template expressions reassemble when sanitized output is reparsed (nested <form> and orphaned end tags)"
+    },
+    {
+      "cve": "CVE-2026-49459",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-r47g-fvhr-h676",
+      "ranges": [
+        {
+          "fixed": "3.4.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: IN_PLACE mode preserves attributes of a clobbered root element, allowing XSS via attacker-controlled root DOM"
+    },
+    {
+      "cve": "CVE-2026-49978",
+      "cvss": null,
+      "id": "GHSA-rp9w-3fw7-7cwq",
+      "ranges": [
+        {
+          "fixed": "3.4.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify IN_PLACE Sanitization Bypass via Attached Shadow Root Inside <template>.content"
+    },
+    {
+      "cve": "CVE-2026-0540",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-v2wj-7wpq-c8vv",
+      "ranges": [
+        {
+          "fixed": "3.3.2",
+          "introduced": "3.1.3",
+          "last_affected": null
+        },
+        {
+          "fixed": "2.5.9",
+          "introduced": "2.5.3",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify contains a Cross-site Scripting vulnerability"
+    },
+    {
+      "cve": "CVE-2025-15599",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-v8jm-5vwx-cfxm",
+      "ranges": [
+        {
+          "fixed": "3.2.7",
+          "introduced": "3.1.3",
+          "last_affected": null
+        },
+        {
+          "fixed": null,
+          "introduced": "2.5.3",
+          "last_affected": "2.5.8"
+        }
+      ],
+      "summary": "DOMPurify contains a Cross-site Scripting vulnerability"
+    },
+    {
+      "cve": "CVE-2026-41238",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:N",
+      "id": "GHSA-v9jr-rg53-9pgp",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "3.0.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: Prototype Pollution to XSS Bypass via CUSTOM_ELEMENT_HANDLING Fallback"
+    },
+    {
+      "cve": "CVE-2025-26791",
+      "cvss": "CVSS:3.1/AV:L/AC:H/PR:N/UI:N/S:C/C:L/I:L/A:N",
+      "id": "GHSA-vhxf-7vqr-mrjg",
+      "ranges": [
+        {
+          "fixed": "3.2.4",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify allows Cross-site Scripting (XSS)"
+    },
+    {
+      "cve": "CVE-2026-65899",
+      "cvss": null,
+      "id": "GHSA-vxr8-fq34-vvx9",
+      "ranges": [
+        {
+          "fixed": "3.4.9",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "DOMPurify: Trusted Types policy survives `clearConfig()` and can poison later `RETURN_TRUSTED_TYPE` output"
+    },
+    {
+      "cve": "CVE-2026-65901",
+      "cvss": null,
+      "id": "GHSA-x4vx-rjvf-j5p4",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "3.4.6"
+        }
+      ],
+      "summary": "DOMPurify: `IN_PLACE` mode trusts attacker-controlled `nodeName` on live non-form nodes, allowing script retention and XSS via attacker-supplied DOM objects"
+    }
+  ],
+  "handlebars": [
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:L/AC:L/PR:L/UI:R/S:C/C:L/I:H/A:L",
+      "id": "GHSA-2cf5-4w76-r9qv",
+      "ranges": [
+        {
+          "fixed": "3.0.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "4.5.2",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Arbitrary Code Execution in handlebars"
+    },
+    {
+      "cve": "CVE-2026-33916",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-2qvq-rjwj-gvw9",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has Prototype Pollution Leading to XSS through Partial Template Injection"
+    },
+    {
+      "cve": "CVE-2026-33937",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-2w6w-674q-4c4q",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has JavaScript Injection via AST Type Confusion"
+    },
+    {
+      "cve": "CVE-2019-20920",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:H/I:L/A:L",
+      "id": "GHSA-3cqr-58rm-57f8",
+      "ranges": [
+        {
+          "fixed": "3.0.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "4.5.3",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Arbitrary Code Execution in Handlebars"
+    },
+    {
+      "cve": "CVE-2026-33938",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-3mfm-83xf-c92r",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has JavaScript Injection via AST Type Confusion by tampering @partial-block"
+    },
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "id": "GHSA-442j-39wm-28r2",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has a Property Access Validation Bypass in container.lookup"
+    },
+    {
+      "cve": "CVE-2019-20922",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-62gr-4qp9-h98f",
+      "ranges": [
+        {
+          "fixed": "4.4.5",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service in Handlebars"
+    },
+    {
+      "cve": "CVE-2021-23383",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-765h-qjxv-5f44",
+      "ranges": [
+        {
+          "fixed": "4.7.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in handlebars"
+    },
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "id": "GHSA-7rx3-28cr-v5wh",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.6.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has a Prototype Method Access Control Gap via Missing __lookupSetter__ Blocklist Entry"
+    },
+    {
+      "cve": "CVE-2026-106446",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-8r5x-fm3f-whwj",
+      "ranges": [
+        {
+          "fixed": "4.7.10",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars: JavaScript Injection via AST Type Confusion in compile (bypass of CVE-2026-33937)"
+    },
+    {
+      "cve": "CVE-2026-33939",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-9cx6-37pm-9jff",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has Denial of Service via Malformed Decorator Syntax in Template Compilation"
+    },
+    {
+      "cve": "CVE-2015-8861",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-9prh-257w-9277",
+      "ranges": [
+        {
+          "fixed": "4.0.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in handlebars"
+    },
+    {
+      "cve": "CVE-2021-23369",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-f2jv-r9rf-7988",
+      "ranges": [
+        {
+          "fixed": "4.7.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Remote code execution in handlebars when compiling templates"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-f52g-6jhx-586p",
+      "ranges": [
+        {
+          "fixed": "4.4.5",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Denial of Service in handlebars"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-g9r4-xpmj-mj65",
+      "ranges": [
+        {
+          "fixed": "3.0.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "4.5.3",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in handlebars"
+    },
+    {
+      "cve": "CVE-2026-106445",
+      "cvss": null,
+      "id": "GHSA-p8wg-vrv2-v86f",
+      "ranges": [
+        {
+          "fixed": "4.7.10",
+          "introduced": "3.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars: JavaScript Injection via Own Property Check Bypass"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-q2c6-c6pm-g3gh",
+      "ranges": [
+        {
+          "fixed": "3.0.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "4.5.3",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Arbitrary Code Execution in handlebars"
+    },
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L",
+      "id": "GHSA-q42p-pg8m-cqh6",
+      "ranges": [
+        {
+          "fixed": "4.1.2",
+          "introduced": "4.1.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "4.0.14",
+          "introduced": "4.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.0.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in handlebars"
+    },
+    {
+      "cve": "CVE-2019-19919",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-w457-6q6x-cgp9",
+      "ranges": [
+        {
+          "fixed": "4.3.0",
+          "introduced": "4.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.0.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in handlebars"
+    },
+    {
+      "cve": "CVE-2026-33940",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-xhpv-hc6g-r9c6",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has JavaScript Injection via AST Type Confusion when passing an object as dynamic partial"
+    },
+    {
+      "cve": "CVE-2026-33941",
+      "cvss": "CVSS:3.1/AV:L/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:H",
+      "id": "GHSA-xjpj-3mr7-gcpf",
+      "ranges": [
+        {
+          "fixed": "4.7.9",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars.js has JavaScript Injection in CLI Precompiler via Unescaped Names and Options"
+    },
+    {
+      "cve": "CVE-2026-106444",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-xw65-4hp5-5hc7",
+      "ranges": [
+        {
+          "fixed": "4.7.10",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Handlebars: JavaScript Injection via Unsafe Inline Embedding of Precompiled Templates"
+    }
+  ],
+  "highlight.js": [
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-7wwv-vh3v-89cq",
+      "ranges": [
+        {
+          "fixed": "10.4.1",
+          "introduced": "9.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "ReDOS vulnerabities: multiple grammars"
+    },
+    {
+      "cve": "CVE-2020-26237",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:C/C:N/I:H/A:N",
+      "id": "GHSA-vfrc-7r7c-w9mx",
+      "ranges": [
+        {
+          "fixed": "9.18.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.1.2",
+          "introduced": "10.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in highlight.js"
+    }
+  ],
+  "jquery": [
+    {
+      "cve": "CVE-2012-6708",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-2pqj-h3vj-pqgw",
+      "ranges": [
+        {
+          "fixed": "1.9.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in jquery"
+    },
+    {
+      "cve": "CVE-2011-4969",
+      "cvss": null,
+      "id": "GHSA-579v-mp3v-rrw5",
+      "ranges": [
+        {
+          "fixed": "1.6.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "jQuery vulnerable to Cross-Site Scripting (XSS)"
+    },
+    {
+      "cve": "CVE-2019-11358",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-6c3j-c64m-qhgq",
+      "ranges": [
+        {
+          "fixed": "3.4.0",
+          "introduced": "1.1.4",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS in jQuery as used in Drupal, Backdrop CMS, and other products"
+    },
+    {
+      "cve": "CVE-2020-11022",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:N",
+      "id": "GHSA-gxr4-xjj5-5px2",
+      "ranges": [
+        {
+          "fixed": "3.5.0",
+          "introduced": "1.12.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Potential XSS vulnerability in jQuery"
+    },
+    {
+      "cve": "CVE-2020-11023",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:N",
+      "id": "GHSA-jpcq-cgw6-v4j6",
+      "ranges": [
+        {
+          "fixed": "3.5.0",
+          "introduced": "1.0.3",
+          "last_affected": null
+        }
+      ],
+      "summary": "Potential XSS vulnerability in jQuery"
+    },
+    {
+      "cve": "CVE-2016-10707",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-mhpp-875w-9cpv",
+      "ranges": [
+        {
+          "fixed": "3.0.0",
+          "introduced": "3.0.0-rc.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Denial of Service in jquery"
+    },
+    {
+      "cve": "CVE-2020-7656",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-q4m3-2j7h-f7xw",
+      "ranges": [
+        {
+          "fixed": "1.9.0",
+          "introduced": "1.2.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in jquery"
+    },
+    {
+      "cve": "CVE-2015-9251",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-rmxg-73gg-4p98",
+      "ranges": [
+        {
+          "fixed": "1.12.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "3.0.0",
+          "introduced": "1.12.3",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting (XSS) in jquery"
+    }
+  ],
+  "jquery-ui": [
+    {
+      "cve": "CVE-2021-41182",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N",
+      "id": "GHSA-9gj3-hwp5-pmwc",
+      "ranges": [
+        {
+          "fixed": "1.13.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS in the `altField` option of the Datepicker widget in jquery-ui"
+    },
+    {
+      "cve": "CVE-2021-41184",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N",
+      "id": "GHSA-gpqq-952q-5327",
+      "ranges": [
+        {
+          "fixed": "1.13.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS in the `of` option of the `.position()` util in jquery-ui"
+    },
+    {
+      "cve": "CVE-2022-31160",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-h6gj-6jjq-h8g9",
+      "ranges": [
+        {
+          "fixed": "1.13.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "jQuery UI vulnerable to XSS when refreshing a checkboxradio with an HTML-like initial text label"
+    },
+    {
+      "cve": "CVE-2016-7103",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-hpcf-8vf9-q4gj",
+      "ranges": [
+        {
+          "fixed": "1.12.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "jQuery-UI vulnerable to Cross-site Scripting in dialog closeText"
+    },
+    {
+      "cve": "CVE-2021-41183",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:H/A:N",
+      "id": "GHSA-j7qv-pgf6-hvh4",
+      "ranges": [
+        {
+          "fixed": "1.13.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS in `*Text` options of the Datepicker widget in jquery-ui"
+    },
+    {
+      "cve": "CVE-2012-6662",
+      "cvss": null,
+      "id": "GHSA-qqxp-xp9v-vvx6",
+      "ranges": [
+        {
+          "fixed": "1.10.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "jquery-ui Tooltip widget vulnerable to XSS"
+    },
+    {
+      "cve": "CVE-2010-5312",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-wcm2-9c89-wmfm",
+      "ranges": [
+        {
+          "fixed": "1.10.0",
+          "introduced": "1.7.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site Scripting in jquery-ui"
+    }
+  ],
+  "jquery-validation": [
+    {
+      "cve": "CVE-2022-31147",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-ffmh-x56j-9rc3",
+      "ranges": [
+        {
+          "fixed": "1.19.5",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "jquery-validation Regular Expression Denial of Service due to arbitrary input to url2 method"
+    },
+    {
+      "cve": "CVE-2021-43306",
+      "cvss": null,
+      "id": "GHSA-j9m2-h2pv-wvph",
+      "ranges": [
+        {
+          "fixed": "1.19.4",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular expression denial of service in jquery-validation"
+    },
+    {
+      "cve": "CVE-2021-21252",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-jxwx-85vp-gvwm",
+      "ranges": [
+        {
+          "fixed": "1.19.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service in jquery-validation"
+    },
+    {
+      "cve": "CVE-2025-3573",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-rrj2-ph5q-jxw2",
+      "ranges": [
+        {
+          "fixed": "1.20.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "jquery-validation vulnerable to Cross-site Scripting"
+    }
+  ],
+  "knockout": [
+    {
+      "cve": "CVE-2019-14862",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-vcjj-xf2r-mwvc",
+      "ranges": [
+        {
+          "fixed": "3.5.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS in knockout"
+    }
+  ],
+  "lodash": [
+    {
+      "cve": "CVE-2020-28500",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-29mw-wpgm-hmr9",
+      "ranges": [
+        {
+          "fixed": "4.17.21",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service (ReDoS) in lodash"
+    },
+    {
+      "cve": "CVE-2021-23337",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-35jh-r3h4-6jhm",
+      "ranges": [
+        {
+          "fixed": "4.17.21",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Command Injection in lodash"
+    },
+    {
+      "cve": "CVE-2018-16487",
+      "cvss": null,
+      "id": "GHSA-4xc9-xhrj-v574",
+      "ranges": [
+        {
+          "fixed": "4.17.11",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in lodash"
+    },
+    {
+      "cve": "CVE-2026-2950",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L",
+      "id": "GHSA-f23m-r3pf-42rh",
+      "ranges": [
+        {
+          "fixed": "4.18.1",
+          "introduced": "4.17.23",
+          "last_affected": null
+        }
+      ],
+      "summary": "lodash vulnerable to prototype pollution via array-path bypass in `_.unset`, `_.omit`, and `_.pullAt"
+    },
+    {
+      "cve": "CVE-2018-3721",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N",
+      "id": "GHSA-fvqr-27wr-82fm",
+      "ranges": [
+        {
+          "fixed": "4.17.5",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in lodash"
+    },
+    {
+      "cve": "CVE-2019-10744",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:H",
+      "id": "GHSA-jf85-cpcp-j695",
+      "ranges": [
+        {
+          "fixed": "4.17.12",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in lodash"
+    },
+    {
+      "cve": "CVE-2020-8203",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:H",
+      "id": "GHSA-p6mc-m468-83gw",
+      "ranges": [
+        {
+          "fixed": "4.17.19",
+          "introduced": "3.7.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in lodash"
+    },
+    {
+      "cve": "CVE-2026-4800",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-r5fr-rjxr-66jc",
+      "ranges": [
+        {
+          "fixed": "4.18.0",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "lodash vulnerable to Code Injection via `_.template` imports key names"
+    },
+    {
+      "cve": "CVE-2019-1010266",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-x5rq-j2xg-h7qm",
+      "ranges": [
+        {
+          "fixed": "4.17.11",
+          "introduced": "4.7.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service (ReDoS) in lodash"
+    },
+    {
+      "cve": "CVE-2025-13465",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L",
+      "id": "GHSA-xxjr-mmjv-4gpg",
+      "ranges": [
+        {
+          "fixed": "4.17.23",
+          "introduced": "4.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions"
+    }
+  ],
+  "marked": [
+    {
+      "cve": "CVE-2021-21306",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-4r62-v4vq-hr96",
+      "ranges": [
+        {
+          "fixed": "2.0.0",
+          "introduced": "1.1.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service (REDoS) in Marked"
+    },
+    {
+      "cve": "CVE-2022-21681",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-5v2h-r2cx-5xgj",
+      "ranges": [
+        {
+          "fixed": "4.0.10",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Inefficient Regular Expression Complexity in marked"
+    },
+    {
+      "cve": "CVE-2026-41680",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-6v9c-7cg6-27q7",
+      "ranges": [
+        {
+          "fixed": "18.0.2",
+          "introduced": "18.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Marked Vulnerable to OOM Denial of Service via Infinite Recursion in marked Tokenizer"
+    },
+    {
+      "cve": "CVE-2017-1000427",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-7px7-7xjx-hxm8",
+      "ranges": [
+        {
+          "fixed": "0.3.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Marked vulnerable to XSS from data URIs"
+    },
+    {
+      "cve": "CVE-2014-3743",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-9cw2-jqp5-7x39",
+      "ranges": [
+        {
+          "fixed": "0.3.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Multiple Content Injection Vulnerabilities in marked"
+    },
+    {
+      "cve": "CVE-2015-1370",
+      "cvss": null,
+      "id": "GHSA-cfjh-p3g4-3q2f",
+      "ranges": [
+        {
+          "fixed": "0.3.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "VBScript Content Injection in marked"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-ch52-vgq2-943f",
+      "ranges": [
+        {
+          "fixed": "0.7.0",
+          "introduced": "0.4.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service in marked"
+    },
+    {
+      "cve": "CVE-2015-8854",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-hjcp-j389-59ff",
+      "ranges": [
+        {
+          "fixed": "0.3.4",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service in marked"
+    },
+    {
+      "cve": "CVE-2018-25110",
+      "cvss": null,
+      "id": "GHSA-p9wx-2529-fp83",
+      "ranges": [
+        {
+          "fixed": "0.3.17",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Marked allows Regular Expression Denial of Service (ReDoS) attacks"
+    },
+    {
+      "cve": "CVE-2022-21680",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-rrrm-qjm4-v8hf",
+      "ranges": [
+        {
+          "fixed": "4.0.10",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Inefficient Regular Expression Complexity in marked"
+    },
+    {
+      "cve": "CVE-2016-10531",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-vfvf-mqq8-rwqc",
+      "ranges": [
+        {
+          "fixed": "0.3.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Sanitization bypass using HTML Entities in marked"
+    },
+    {
+      "cve": "CVE-2017-16114",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-x5pg-88wf-qq4p",
+      "ranges": [
+        {
+          "fixed": "0.3.9",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service in marked"
+    },
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-xf5p-87ch-gxw2",
+      "ranges": [
+        {
+          "fixed": "0.6.2",
+          "introduced": "0.3.14",
+          "last_affected": null
+        }
+      ],
+      "summary": "Marked ReDoS due to email addresses being evaluated in quadratic time"
+    }
+  ],
+  "mermaid": [
+    {
+      "cve": "CVE-2026-71436",
+      "cvss": null,
+      "id": "GHSA-2v8p-3f2j-5mp7",
+      "ranges": [
+        {
+          "fixed": "10.9.8",
+          "introduced": "10.6.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "11.16.1",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid XY Charts are vulnerable to an infinite loop DoS"
+    },
+    {
+      "cve": "CVE-2026-71437",
+      "cvss": null,
+      "id": "GHSA-3rrr-jr9j-h3q3",
+      "ranges": [
+        {
+          "fixed": "11.16.1",
+          "introduced": "11.5.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid Architecture diagrams are vulnerable to prototype pollution"
+    },
+    {
+      "cve": "CVE-2021-35513",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-4f6x-49g2-99fm",
+      "ranges": [
+        {
+          "fixed": "8.11.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site Scripting in Mermaid"
+    },
+    {
+      "cve": "CVE-2026-41150",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-6m6c-36f7-fhxh",
+      "ranges": [
+        {
+          "fixed": "11.15.0",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.9.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid Gantt Charts are vulnerable to an Infinite Loop DoS"
+    },
+    {
+      "cve": "CVE-2026-50159",
+      "cvss": null,
+      "id": "GHSA-6x64-9x62-f2gx",
+      "ranges": [
+        {
+          "fixed": "11.16.1",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.9.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid allows CSS injection applying to sibling elements of the diagram"
+    },
+    {
+      "cve": "CVE-2025-54881",
+      "cvss": null,
+      "id": "GHSA-7rqq-prvp-x9jh",
+      "ranges": [
+        {
+          "fixed": "11.10.0",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.9.4",
+          "introduced": "10.9.0-rc.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid improperly sanitizes sequence diagram labels leading to XSS"
+    },
+    {
+      "cve": "CVE-2026-41159",
+      "cvss": null,
+      "id": "GHSA-87f9-hvmw-gh4p",
+      "ranges": [
+        {
+          "fixed": "11.15.0",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.9.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid: Improper sanitization of configuration leads to CSS injection"
+    },
+    {
+      "cve": "CVE-2025-54880",
+      "cvss": null,
+      "id": "GHSA-8gwm-58g9-j8pw",
+      "ranges": [
+        {
+          "fixed": "11.10.0",
+          "introduced": "11.1.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid does not properly sanitize architecture diagram iconText leading to XSS"
+    },
+    {
+      "cve": "CVE-2026-71438",
+      "cvss": null,
+      "id": "GHSA-c4c3-pg64-4m4v",
+      "ranges": [
+        {
+          "fixed": "11.16.1",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.9.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid configuration APIs allow prototype pollution"
+    },
+    {
+      "cve": "CVE-2026-41149",
+      "cvss": null,
+      "id": "GHSA-ghcm-xqfw-q4vr",
+      "ranges": [
+        {
+          "fixed": "11.15.0",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.9.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid: Improper sanitization of `classDef` in state diagrams leads to HTML injection"
+    },
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:H/A:L",
+      "id": "GHSA-m4gq-x24j-jpmf",
+      "ranges": [
+        {
+          "fixed": "10.9.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype pollution vulnerability found in Mermaid's bundled version of DOMPurify"
+    },
+    {
+      "cve": "CVE-2021-43861",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-p3rp-vmj9-gv6v",
+      "ranges": [
+        {
+          "fixed": "8.13.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Incorrect sanitisation function leads to `XSS` in mermaid"
+    },
+    {
+      "cve": "CVE-2026-71439",
+      "cvss": null,
+      "id": "GHSA-rhh3-jpg6-66xh",
+      "ranges": [
+        {
+          "fixed": "11.16.1",
+          "introduced": "11.6.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid radar diagrams are vulnerable to DoS"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-w32g-5hqp-gg6q",
+      "ranges": [
+        {
+          "fixed": "8.2.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in mermaid"
+    },
+    {
+      "cve": "CVE-2022-31108",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:N/A:N",
+      "id": "GHSA-x3vm-38hw-55wf",
+      "ranges": [
+        {
+          "fixed": "9.1.2",
+          "introduced": "8.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Possible inject arbitrary `CSS` into the generated graph affecting the container HTML"
+    },
+    {
+      "cve": "CVE-2026-41148",
+      "cvss": null,
+      "id": "GHSA-xcj9-5m2h-648r",
+      "ranges": [
+        {
+          "fixed": "11.15.0",
+          "introduced": "11.0.0-alpha.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "10.9.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Mermaid: Improper sanitization of `classDefs` in diagrams leads to CSS injection"
+    }
+  ],
+  "moment": [
+    {
+      "cve": "CVE-2017-18214",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-446m-mv8f-q348",
+      "ranges": [
+        {
+          "fixed": "2.19.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service in moment"
+    },
+    {
+      "cve": "CVE-2026-17495",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:N",
+      "id": "GHSA-4p3w-j4w9-5jqw",
+      "ranges": [
+        {
+          "fixed": "2.31.0",
+          "introduced": "2.29.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "moment vulnerable to Path Traversal via crafted non-string locale name"
+    },
+    {
+      "cve": "CVE-2016-4055",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-87vv-r9j6-g5qv",
+      "ranges": [
+        {
+          "fixed": "2.11.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service in moment"
+    },
+    {
+      "cve": "CVE-2022-24785",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N",
+      "id": "GHSA-8hfj-j24r-96c4",
+      "ranges": [
+        {
+          "fixed": "2.29.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Path Traversal: 'dir/../../filename' in moment.locale"
+    },
+    {
+      "cve": "CVE-2022-31129",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-wc69-rhjr-hc9g",
+      "ranges": [
+        {
+          "fixed": "2.29.4",
+          "introduced": "2.18.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Moment.js vulnerable to Inefficient Regular Expression Complexity"
+    }
+  ],
+  "mustache": [
+    {
+      "cve": "CVE-2015-8862",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-w3w8-37jv-2c58",
+      "ranges": [
+        {
+          "fixed": "2.2.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in mustache"
+    }
+  ],
+  "plotly.js": [
+    {
+      "cve": "CVE-2017-1000006",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-2fqv-h3r5-m4vf",
+      "ranges": [
+        {
+          "fixed": "1.16.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross Site Scripting (XSS) in plotly.js"
+    },
+    {
+      "cve": "CVE-2023-46308",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-wjc4-73q6-gv3m",
+      "ranges": [
+        {
+          "fixed": "2.25.2",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "plotly.js prototype pollution vulnerability"
+    }
+  ],
+  "prismjs": [
+    {
+      "cve": "CVE-2022-23647",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:H/I:L/A:L",
+      "id": "GHSA-3949-f494-cm99",
+      "ranges": [
+        {
+          "fixed": "1.27.0",
+          "introduced": "1.14.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site Scripting in Prism"
+    },
+    {
+      "cve": "CVE-2021-32723",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:N/I:N/A:H",
+      "id": "GHSA-gj77-59wh-66hg",
+      "ranges": [
+        {
+          "fixed": "1.24.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regular Expression Denial of Service (ReDoS) in Prism"
+    },
+    {
+      "cve": "CVE-2021-23341",
+      "cvss": null,
+      "id": "GHSA-h4hr-7fg3-h35w",
+      "ranges": [
+        {
+          "fixed": "1.23.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Denial of service in prismjs"
+    },
+    {
+      "cve": "CVE-2021-3801",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+      "id": "GHSA-hqhp-5p83-hx96",
+      "ranges": [
+        {
+          "fixed": "1.25.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "prismjs Regular Expression Denial of Service vulnerability"
+    },
+    {
+      "cve": "CVE-2020-15138",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:L",
+      "id": "GHSA-wvhm-4hhf-97x9",
+      "ranges": [
+        {
+          "fixed": "1.21.0",
+          "introduced": "1.1.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-Site Scripting in Prism"
+    },
+    {
+      "cve": "CVE-2024-53382",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:C/C:L/I:L/A:N",
+      "id": "GHSA-x7hr-w5r2-h6wg",
+      "ranges": [
+        {
+          "fixed": "1.30.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "PrismJS DOM Clobbering vulnerability"
+    }
+  ],
+  "quill": [
+    {
+      "cve": "CVE-2021-3163",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:L/I:L/A:N",
+      "id": "GHSA-4943-9vgg-gr5r",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "1.3.7"
+        }
+      ],
+      "summary": "Cross-site Scripting in quill"
+    },
+    {
+      "cve": null,
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N",
+      "id": "GHSA-588m-9qg5-35pq",
+      "ranges": [
+        {
+          "fixed": "1.3.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Reverse Tabnabbing in quill"
+    },
+    {
+      "cve": "CVE-2025-15056",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-v3m3-f69x-jf25",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "2.0.3",
+          "last_affected": "2.0.3"
+        }
+      ],
+      "summary": "Quill is vulnerable to XSS via HTML export feature"
+    }
+  ],
+  "select2": [
+    {
+      "cve": "CVE-2016-10744",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-rf66-hmqf-q3fc",
+      "ranges": [
+        {
+          "fixed": "4.0.6",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Improper Neutralization of Input During Web Page Generation in Select2"
+    }
+  ],
+  "summernote": [
+    {
+      "cve": "CVE-2024-29504",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-4wh3-3wf2-39m9",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "0.8.18"
+        }
+      ],
+      "summary": "Summernote vulnerable to cross-site scripting"
+    },
+    {
+      "cve": "CVE-2024-37629",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-cc55-mvqc-g9mg",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "0.8.20"
+        }
+      ],
+      "summary": "SummerNote Cross Site Scripting Vulnerability"
+    }
+  ],
+  "swiper": [
+    {
+      "cve": "CVE-2026-27212",
+      "cvss": null,
+      "id": "GHSA-hmx5-qpq5-p643",
+      "ranges": [
+        {
+          "fixed": "12.1.2",
+          "introduced": "6.5.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype pollution in swiper"
+    },
+    {
+      "cve": "CVE-2021-23370",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-p3hc-fv2j-rp68",
+      "ranges": [
+        {
+          "fixed": "6.5.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Prototype Pollution in swiper"
+    }
+  ],
+  "three": [
+    {
+      "cve": "CVE-2020-28496",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-fq6p-x6j3-cmmq",
+      "ranges": [
+        {
+          "fixed": "0.125.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Denial of service in three"
+    }
+  ],
+  "tinymce": [
+    {
+      "cve": "CVE-2020-17480",
+      "cvss": null,
+      "id": "GHSA-27gm-ghr9-4v95",
+      "ranges": [
+        {
+          "fixed": "4.9.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "5.1.4",
+          "introduced": "5.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site scripting vulnerability in TinyMCE"
+    },
+    {
+      "cve": "CVE-2024-29203",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N",
+      "id": "GHSA-438c-3975-5x3f",
+      "ranges": [
+        {
+          "fixed": "6.8.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability in handling iframes"
+    },
+    {
+      "cve": "CVE-2024-29881",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N",
+      "id": "GHSA-5359-pvf2-pw78",
+      "ranges": [
+        {
+          "fixed": "7.0.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability in handling external SVG files through Object or Embed elements"
+    },
+    {
+      "cve": "CVE-2024-21908",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-5h9g-x5rv-25wg",
+      "ranges": [
+        {
+          "fixed": "5.9.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site scripting vulnerability in TinyMCE"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-5vm8-hhgr-jcjp",
+      "ranges": [
+        {
+          "fixed": "5.7.1",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site scripting vulnerability in TinyMCE"
+    },
+    {
+      "cve": "CVE-2024-38356",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-9hcv-j9pv-qmph",
+      "ranges": [
+        {
+          "fixed": "5.11.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "6.8.4",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "7.2.0",
+          "introduced": "7.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability using noneditable_regexp option"
+    },
+    {
+      "cve": "CVE-2019-1010091",
+      "cvss": null,
+      "id": "GHSA-c78w-2gw7-gjv3",
+      "ranges": [
+        {
+          "fixed": "4.9.10",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "5.2.2",
+          "introduced": "5.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "XSS in TinyMCE"
+    },
+    {
+      "cve": "CVE-2022-23494",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-gg8r-xjwq-4w92",
+      "ranges": [
+        {
+          "fixed": "6.3.1",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "5.10.7",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site scripting vulnerability in TinyMCE alerts"
+    },
+    {
+      "cve": null,
+      "cvss": null,
+      "id": "GHSA-h96f-fc7c-9r55",
+      "ranges": [
+        {
+          "fixed": "5.6.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Regex denial of service vulnerability in codesample plugin"
+    },
+    {
+      "cve": "CVE-2023-45819",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-hgqx-r2hp-jr38",
+      "ranges": [
+        {
+          "fixed": "6.7.1",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "5.10.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE XSS vulnerability in notificationManager.open API"
+    },
+    {
+      "cve": "CVE-2026-116675",
+      "cvss": null,
+      "id": "GHSA-mf2p-h6hf-fcwm",
+      "ranges": [
+        {
+          "fixed": "8.9.3",
+          "introduced": "8.5.1",
+          "last_affected": null
+        },
+        {
+          "fixed": "7.9.4",
+          "introduced": "7.9.3",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability using media plugin `data-mce-object` serialization"
+    },
+    {
+      "cve": "CVE-2026-47760",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N",
+      "id": "GHSA-mh5m-5hw4-5c69",
+      "ranges": [
+        {
+          "fixed": "7.1.0",
+          "introduced": "6.8.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability using sanitization bypass through nested SVGs"
+    },
+    {
+      "cve": "CVE-2026-47759",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N",
+      "id": "GHSA-q742-qvgc-gc2f",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "5.10.9"
+        },
+        {
+          "fixed": "7.9.3",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "8.5.1",
+          "introduced": "8.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability using through data-mce- prefixed src, href, style attributes"
+    },
+    {
+      "cve": "CVE-2024-21910",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-r8hm-w5f7-wj39",
+      "ranges": [
+        {
+          "fixed": "5.10.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site scripting vulnerability in TinyMCE plugins"
+    },
+    {
+      "cve": "CVE-2023-48219",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-v626-r774-j7f8",
+      "ranges": [
+        {
+          "fixed": "5.10.9",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "6.7.3",
+          "introduced": "6.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE vulnerable to mutation Cross-site Scripting via special characters in unescaped text nodes"
+    },
+    {
+      "cve": "CVE-2023-45818",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-v65r-p3vv-jjfv",
+      "ranges": [
+        {
+          "fixed": "6.7.1",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "5.10.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE mXSS vulnerability in undo/redo, getContent API, resetContent API, and Autosave plugin"
+    },
+    {
+      "cve": "CVE-2026-47762",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N",
+      "id": "GHSA-v98h-vmpc-fpqv",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "5.10.9"
+        },
+        {
+          "fixed": "7.9.3",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "8.5.1",
+          "introduced": "8.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability through `mce:protected` comments"
+    },
+    {
+      "cve": "CVE-2026-47761",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:L/UI:R/S:C/C:H/I:H/A:N",
+      "id": "GHSA-vg35-5wq7-3x7w",
+      "ranges": [
+        {
+          "fixed": null,
+          "introduced": "0.0.0",
+          "last_affected": "5.10.9"
+        },
+        {
+          "fixed": "7.9.3",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "8.5.1",
+          "introduced": "8.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability using media plugin `data-mce-object` injection"
+    },
+    {
+      "cve": "CVE-2020-12648",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-vrv8-v4w8-f95h",
+      "ranges": [
+        {
+          "fixed": "4.9.11",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "5.4.1",
+          "introduced": "5.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site scripting vulnerability in TinyMCE"
+    },
+    {
+      "cve": "CVE-2024-21911",
+      "cvss": null,
+      "id": "GHSA-w7jx-j77m-wp65",
+      "ranges": [
+        {
+          "fixed": "5.6.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site scripting vulnerability in TinyMCE"
+    },
+    {
+      "cve": "CVE-2024-38357",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+      "id": "GHSA-w9jx-4g6g-rp7x",
+      "ranges": [
+        {
+          "fixed": "5.11.0",
+          "introduced": "0.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "6.8.4",
+          "introduced": "6.0.0",
+          "last_affected": null
+        },
+        {
+          "fixed": "7.2.0",
+          "introduced": "7.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "TinyMCE Cross-Site Scripting (XSS) vulnerability using noscript elements"
+    }
+  ],
+  "underscore": [
+    {
+      "cve": "CVE-2021-23358",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+      "id": "GHSA-cf4h-3jhx-xvhq",
+      "ranges": [
+        {
+          "fixed": "1.12.1",
+          "introduced": "1.3.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Arbitrary Code Execution in underscore"
+    },
+    {
+      "cve": "CVE-2026-27601",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "id": "GHSA-qpx9-hpmf-5gmw",
+      "ranges": [
+        {
+          "fixed": "1.13.8",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Underscore has unlimited recursion in _.flatten and _.isEqual, potential for DoS attack"
+    }
+  ],
+  "video.js": [
+    {
+      "cve": "CVE-2021-23414",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+      "id": "GHSA-pp7m-6j83-m7r6",
+      "ranges": [
+        {
+          "fixed": "7.14.3",
+          "introduced": "0.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Cross-site Scripting in video.js"
+    }
+  ],
+  "vue": [
+    {
+      "cve": "CVE-2024-9506",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L",
+      "id": "GHSA-5j4c-8p2g-v4jx",
+      "ranges": [
+        {
+          "fixed": "3.0.0-alpha.0",
+          "introduced": "2.0.0-alpha.1",
+          "last_affected": null
+        }
+      ],
+      "summary": "ReDoS vulnerability in vue package that is exploitable through inefficient regex evaluation in the parseHTML function"
+    }
+  ],
+  "vuetify": [
+    {
+      "cve": "CVE-2025-8083",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:H",
+      "id": "GHSA-3jp5-5f8r-q2wg",
+      "ranges": [
+        {
+          "fixed": "3.0.0-alpha.10",
+          "introduced": "2.2.0-beta.2",
+          "last_affected": null
+        }
+      ],
+      "summary": "Vuetify has a Prototype Pollution vulnerability"
+    },
+    {
+      "cve": "CVE-2025-8082",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:L",
+      "id": "GHSA-9w3x-85mw-4fwm",
+      "ranges": [
+        {
+          "fixed": "3.0.0",
+          "introduced": "2.0.0",
+          "last_affected": null
+        }
+      ],
+      "summary": "Vuetify has a Cross-site Scripting (XSS) vulnerability in the VDatePicker component"
+    },
+    {
+      "cve": "CVE-2022-25873",
+      "cvss": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+      "id": "GHSA-q4q5-c5cv-2p68",
+      "ranges": [
+        {
+          "fixed": "2.6.10",
+          "introduced": "2.0.0-beta.4",
+          "last_affected": null
+        }
+      ],
+      "summary": "Vuetify Cross-site Scripting vulnerability"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+[package]
+name = "caliper-auditor"
+description = "Non-destructive security posture checks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+caliper-core.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+regex = "1.11"
+semver = { version = "1.0.28", features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+url = "2.5"
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tokio = { version = "1.54.1", features = ["macros", "rt"] }

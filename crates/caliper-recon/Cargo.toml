@@ -1,0 +1,23 @@
+[package]
+name = "caliper-recon"
+description = "Passive checks of a domain's email protection and DNS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+caliper-core.workspace = true
+chrono.workspace = true
+hickory-resolver = { version = "0.26.4", default-features = false, features = ["system-config", "tokio"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "io-util"] }
