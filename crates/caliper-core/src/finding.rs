@@ -82,6 +82,7 @@ pub struct Finding {
     pub source: Source,
     pub title: String,
     pub description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub remediation: String,
     pub references: Vec<String>,
     /// The CWE number, such as 79 for cross-site scripting.

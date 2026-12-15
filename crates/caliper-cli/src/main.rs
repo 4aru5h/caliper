@@ -300,10 +300,6 @@ enum Commands {
         #[arg(long, default_value = "")]
         description: String,
 
-        /// How to fix it.
-        #[arg(long, default_value = "")]
-        fix: String,
-
         /// Where it was seen: a web address, dns:example.com?type=TXT or
         /// tcp://192.168.1.5:445.
         #[arg(long)]
@@ -470,7 +466,6 @@ async fn main() -> ExitCode {
             title,
             vector,
             description,
-            fix,
             location,
             detail,
             references,
@@ -479,7 +474,6 @@ async fn main() -> ExitCode {
             let text = caliper_engine::manual::FindingText {
                 title,
                 description,
-                remediation: fix,
                 vector: vector.unwrap_or_default(),
                 location: location.unwrap_or_default(),
                 detail,

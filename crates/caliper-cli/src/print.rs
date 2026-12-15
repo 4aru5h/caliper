@@ -3,7 +3,7 @@
 use std::cmp::Reverse;
 use std::fmt::Write;
 
-use caliper_core::advice::{fixes, plain};
+use caliper_core::advice::plain;
 use caliper_core::cvss::Severity;
 use caliper_core::{AssessmentProject, Asset, Change, DnsAnswer, Finding, Presence, Status};
 use chrono::Local;
@@ -224,13 +224,6 @@ fn write_finding(
     if !nerd {
         if let Some(plain) = plain(finding).filter(|_| !dismissed) {
             line(out, plain.impact)?;
-            let effort = format!("Fix: {}", plain.effort.describe().to_lowercase());
-            writeln!(
-                out,
-                "{}{}",
-                " ".repeat(INDENT),
-                paint.paint_wrapped(DIM, &effort, text_width, INDENT)
-            )?;
         }
         return Ok(());
     }
@@ -254,35 +247,6 @@ fn write_finding(
     if finding.evidence.len() > MAX_PLACES {
         let more = format!("and {} more", finding.evidence.len() - MAX_PLACES);
         field(out, "", &more)?;
-    }
-    if !finding.remediation.trim().is_empty() {
-        field(out, "fix", &finding.remediation)?;
-    }
-    for fix in fixes(project, finding) {
-        let place = format!("{}: {}", fix.stack, fix.place.replace('`', ""));
-        writeln!(
-            out,
-            "{}{}",
-            " ".repeat(INDENT),
-            paint.paint_wrapped(CYAN, &clean(&place), text_width, INDENT)
-        )?;
-        for snippet in fix.snippet.lines() {
-            writeln!(
-                out,
-                "{}{} {}",
-                " ".repeat(INDENT),
-                paint.paint(DIM, "│"),
-                clean(snippet)
-            )?;
-        }
-        if let Some(note) = fix.note {
-            writeln!(
-                out,
-                "{}{}",
-                " ".repeat(INDENT),
-                paint.paint_wrapped(DIM, &clean(&note.replace('`', "")), text_width, INDENT)
-            )?;
-        }
     }
     Ok(())
 }
@@ -470,7 +434,6 @@ mod tests {
             plain.contains("  2  LOW       3.1  Browsers may guess file types on this site"),
             "{plain}"
         );
-        assert!(plain.contains("Fix: a few minutes"));
         assert!(plain.contains("One page could not be retrieved."));
         for detail in ["CVSS:3.1", "nginx", "nosniff", "301"] {
             assert!(!plain.contains(detail), "{detail}");
@@ -478,7 +441,6 @@ mod tests {
         let nerd = text(&project, true);
         for detail in [
             "vector   CVSS:3.1/AV:N",
-            "│ add_header X-Content-Type-Options \"nosniff\" always;",
             "301 https://example.com/ → /home",
             "server: nginx",
         ] {
@@ -557,13 +519,6 @@ mod tests {
         );
 
         let nerd = summary(&project, true, Paint::none(), 80);
-        // The long Nginx fix place wraps cleanly at INDENT = 20 instead of overflowing 80 cols.
-        assert!(
-            nerd.contains("                    Nginx: In the server block"),
-            "{nerd}"
-        );
-        for line in nerd.lines().filter(|l| l.contains("Nginx:")) {
-            assert!(line.chars().count() <= 80, "overflow: {line}");
-        }
+        assert!(nerd.contains("vector   CVSS:3.1/"), "{nerd}");
     }
 }

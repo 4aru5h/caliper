@@ -391,22 +391,18 @@ fn the_simple_report_explains_and_the_technical_one_proves() {
         assert!(report.contains("https://example.com, example.com, 192.168.1.0/24"));
         assert!(report.contains("TXT record of _dmarc.example.com"));
         assert!(report.contains("DKIM is unknown."));
-        assert!(report.contains("A few minutes"));
         assert!(report.contains("9.8"));
+        // Caliper reports what is wrong, never how to fix it.
+        for forbidden in ["How to fix it", "Work to fix", "add_header"] {
+            assert!(!report.contains(forbidden), "{forbidden}");
+        }
     }
     assert!(simple.contains("Browsers may guess file types on this site"));
     assert!(simple.contains("could be run as a program"));
-    for detail in [
-        "CVSS:3.1/",
-        "CWE-",
-        "add_header",
-        "Responses omit",
-        "DNS records of",
-    ] {
+    for detail in ["CVSS:3.1/", "CWE-", "Responses omit", "DNS records of"] {
         assert!(!simple.contains(detail), "{detail}");
     }
     assert!(technical.contains("Title of headers.xcto-missing"));
-    assert!(technical.contains("add_header X-Content-Type-Options &quot;nosniff&quot; always;"));
     assert!(technical.contains("DNS records of example.com"));
     assert!(technical.contains("<li>shop.example.com</li>"));
     assert!(technical.contains("<td>192.168.1.7</td><td>9100</td><td>Printer</td>"));

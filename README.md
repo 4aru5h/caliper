@@ -1,6 +1,6 @@
 # Caliper
 
-Caliper checks the security of a small business's website, email domain and office network, and turns the results into a report the owner can read. Each finding comes with a CVSS 3.1 score, a plain-language explanation, an estimate of the work to fix it and, where it applies, the server settings to copy.
+Caliper checks the security of a small business's website, email domain and office network, and turns the results into a report the owner can read. Each finding comes with a CVSS 3.1 score, a plain-language explanation of what is wrong, and where it was seen.
 
 It comes as a command-line tool, `caliper`, and a desktop app, `caliper-desktop`. Both use the same engine and project files. Both are written in Rust.
 

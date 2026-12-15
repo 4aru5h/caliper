@@ -2,7 +2,7 @@
 
 Caliper checks the security of a business's website, email domain and office network, and turns the results into reports you can hand to the client.
 
-It scores each finding with CVSS v3.1, and explains it in plain language with an estimate of the work to fix it. It runs entirely in the terminal, and exports reports as PDF, HTML or SARIF.
+It scores each finding with CVSS v3.1, and explains what is wrong in plain language. It runs as a CLI or native desktop app, and exports reports as PDF, HTML or SARIF.
 
 **Only scan what you own or have written permission to test.** Caliper asks who authorized each scan and records the name in the report.
 
@@ -16,7 +16,7 @@ Start `caliper-desktop`. It has six tabs:
 |---|---|
 | Dashboard | Where to start, or the open project at a glance: findings by severity, what was checked, and rechecking after fixes |
 | New scan | Choose a full audit, a website, an email domain or an office network, say who authorized it, and watch each request as it runs |
-| Findings | Every finding in a table you can sort and filter. Select one to read what it means, how much work the fix is, where it was seen and the settings that fix it. Confirm, dismiss, edit, or add a finding you verified by hand. |
+| Findings | Every finding in a table you can sort and filter. Select one to read what is wrong, what it means for the business, and where it was seen. Confirm, dismiss, edit, or add a finding you verified by hand. |
 | Site map | Every request the scan made, with its headers, forms and files, plus the WordPress software, DNS records and devices that were found |
 | Report | The client's details, this month's notes, and exporting the report as a PDF, HTML or SARIF |
 | Settings | Where projects are saved, and the WordPress vulnerability data |
@@ -77,8 +77,8 @@ Projects from earlier versions are converted the first time they are changed. Th
 
 | Report | For |
 |---|---|
-| Simple | The client: what each problem means, and how much work the fix is |
-| Technical | Developers and auditors: CVSS vectors, evidence, settings to copy, DNS records, devices and responses |
+| Simple | The client: what each problem is and what it means for the business |
+| Technical | Developers and auditors: CVSS vectors, full evidence, DNS records, devices and responses |
 | Monthly, for the owner | One page in plain language: what was checked this month, what changed, and the work you did, such as staff training |
 
 Dismissed findings are left out of the reports. Findings you haven't reviewed are included and marked as automated.
@@ -88,8 +88,6 @@ PDF export uses Microsoft Edge, Google Chrome or Chromium, so one of them must b
 ### Nerd Mode
 
 Caliper speaks plain language by default. **Nerd Mode**, `--nerd` on any command, shows everything: CVSS vectors, requests, redirects, headers, certificate chains, DNS records and devices.
-
-For a website on Nginx, Apache, Cloudflare, Vercel or Netlify, findings about security headers come with the settings to copy.
 
 ## Command line
 

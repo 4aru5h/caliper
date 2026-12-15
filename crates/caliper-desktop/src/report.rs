@@ -158,8 +158,8 @@ impl App {
             theme::column(&mut columns[1], |ui| {
             theme::section(ui, "Export", "");
             for (style, name, explanation) in [
-                (Style::Simple, "For the client", "Plain language: what each problem means and how much work the fix is."),
-                (Style::Technical, "Technical", "For developers and auditors: CVSS vectors, evidence and settings to copy."),
+                (Style::Simple, "For the client", "Plain language: what each problem means for the business."),
+                (Style::Technical, "Technical", "For developers and auditors: CVSS vectors, raw telemetry and full evidence."),
                 (Style::Monthly, "Monthly, for the owner", "One page about the month: what was checked, what changed and your work."),
             ] {
                 ui.radio_value(&mut view.style, style, RichText::new(name).strong());

@@ -1,5 +1,5 @@
 use base64::{Engine, prelude::BASE64_STANDARD};
-use caliper_core::advice::{fixes, plain};
+use caliper_core::advice::plain;
 use caliper_core::{
     AssessmentProject, Asset, Change, DnsAnswer, Evidence, Finding, Location, Presence,
     ScanSnapshot, Source, Status, Website, cvss::Severity,
@@ -138,7 +138,7 @@ fn summary(project: &AssessmentProject, findings: &[&Finding], style: Style) -> 
                 (distribution(findings))
             }
             @if findings.iter().any(|finding| finding.severity() != Severity::None) {
-                h3 { "Fix these first" }
+                h3 { "Highest-priority findings" }
                 ol.priorities {
                     @for (index, finding) in findings
                         .iter()
@@ -371,7 +371,6 @@ fn overview(project: &AssessmentProject, findings: &[&Finding], style: Style) ->
 fn detail(project: &AssessmentProject, index: usize, finding: &Finding, style: Style) -> Markup {
     let technical = style == Style::Technical;
     let plain = plain(finding);
-    let fixes = fixes(project, finding);
     html! {
         article.finding id=(reference(index)) {
             header {
@@ -394,9 +393,6 @@ fn detail(project: &AssessmentProject, index: usize, finding: &Finding, style: S
                         }
                     }
                 }
-                @if let Some(plain) = plain {
-                    div { dt { "Work to fix" } dd { (plain.effort.describe()) } }
-                }
                 div { dt { "Verification" } dd { (verification(finding)) } }
                 @if let Some(status) = scan_status(project, finding) {
                     div { dt { "Latest scan" } dd { (status) } }
@@ -411,25 +407,9 @@ fn detail(project: &AssessmentProject, index: usize, finding: &Finding, style: S
                 h4 { @if technical { "Evidence" } @else { "Where" } }
                 (evidence(&finding.evidence, if technical { MAX_PLACES } else { MAX_PLACES_SIMPLE }))
             }
-            @if !finding.remediation.trim().is_empty() {
-                h4 { "How to fix it" }
-                (prose(&finding.remediation))
-            }
-            @if !technical && !fixes.is_empty() {
-                p { "The technical report has the exact settings to copy." }
-            }
-            @if technical {
-                @for fix in &fixes {
-                    div.fix {
-                        p { strong { (fix.stack) } ". " (inline_code(fix.place)) ":" }
-                        pre { (fix.snippet) }
-                        @if let Some(note) = fix.note { p.note { (inline_code(note)) } }
-                    }
-                }
-                @if !finding.references.is_empty() {
-                    h4 { "References" }
-                    ul.references { @for reference in &finding.references { li { (link(reference)) } } }
-                }
+            @if technical && !finding.references.is_empty() {
+                h4 { "References" }
+                ul.references { @for reference in &finding.references { li { (link(reference)) } } }
             }
         }
     }

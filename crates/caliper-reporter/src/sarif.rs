@@ -49,7 +49,7 @@ fn rule(finding: &Finding) -> Value {
         "id": finding.id,
         "shortDescription": { "text": finding.title },
         "fullDescription": { "text": or_title(&finding.description, finding) },
-        "help": { "text": or_title(&finding.remediation, finding) },
+        "help": { "text": or_title(&finding.description, finding) },
         "properties": properties,
     });
     let help = finding

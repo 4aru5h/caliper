@@ -651,6 +651,7 @@ fn merge(reported: Vec<Finding>, asset: &str, at: DateTime<Utc>) -> Vec<Finding>
         finding.asset = Some(asset.to_owned());
         finding.presence = Presence::Found;
         finding.since = at;
+        finding.remediation.clear();
         match merged.iter_mut().find(|other| other.id == finding.id) {
             Some(other) => other.evidence.extend(finding.evidence),
             None => merged.push(finding),

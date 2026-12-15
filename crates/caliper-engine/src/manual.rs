@@ -27,7 +27,6 @@ pub enum ManualError {
 pub struct FindingText {
     pub title: String,
     pub description: String,
-    pub remediation: String,
     /// Blank for an informational finding.
     pub vector: String,
     /// A web address, `dns:example.com?type=TXT` or `tcp://192.168.1.5:445`.
@@ -46,7 +45,6 @@ impl FindingText {
         Self {
             title: finding.title.clone(),
             description: finding.description.clone(),
-            remediation: finding.remediation.clone(),
             vector: finding
                 .cvss
                 .map(|vector| vector.to_string())
@@ -103,7 +101,7 @@ impl FindingText {
         let location = self.parsed_location()?;
         finding.title = title.to_owned();
         finding.description = self.description.trim().to_owned();
-        finding.remediation = self.remediation.trim().to_owned();
+        finding.remediation.clear();
         finding.cvss = vector;
         finding.cwe = self.cwe;
         finding.references = self
@@ -178,8 +176,6 @@ mod tests {
         FindingText {
             title: "Unrestricted file upload on the careers page".into(),
             description: "The CV upload accepts .php files, which the server runs.".into(),
-            remediation: "Check the content of uploads and store them outside the web folder."
-                .into(),
             vector: "AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:H/A:N".into(),
             location: "https://example.com/careers".into(),
             detail: "Uploaded test.php and opened it at /uploads/test.php".into(),

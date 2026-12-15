@@ -3,7 +3,7 @@
 
 use std::cmp::Reverse;
 
-use caliper_core::advice::{fixes, plain};
+use caliper_core::advice::plain;
 use caliper_core::cvss::Severity;
 use caliper_core::{AssessmentProject, Finding, Location, Presence, Source, Status};
 use caliper_engine::manual::{self, FindingText};
@@ -21,7 +21,6 @@ pub struct FindingsView {
     pub at_least: Option<Severity>,
     pub show_dismissed: bool,
     pub show_fixed: bool,
-    pub fix_stack: usize,
     pub editor: Option<Editor>,
     pub confirm_delete: Option<String>,
 }
@@ -259,7 +258,6 @@ impl App {
             });
         if let Some(id) = clicked {
             self.findings.selected = Some(id);
-            self.findings.fix_stack = 0;
         }
     }
 
@@ -281,7 +279,7 @@ impl App {
             .cloned()
         else {
             ui.label(theme::muted(
-                "Select a finding to see what it means and how to fix it.",
+                "Select a finding to see what is wrong and where it was seen.",
             ));
             return;
         };
@@ -398,58 +396,11 @@ impl App {
         if let Some(explained) = explained {
             theme::section(ui, "What this means", "");
             theme::prose(ui, explained.impact, theme::TEXT);
-            ui.add_space(2.0);
-            ui.label(theme::muted(format!(
-                "Work to fix: {}",
-                explained.effort.describe()
-            )));
             ui.add_space(6.0);
         }
         if !finding.description.is_empty() {
             theme::section(ui, "Details", "");
             theme::prose(ui, &finding.description, theme::TEXT);
-            ui.add_space(6.0);
-        }
-        if !finding.remediation.is_empty() {
-            theme::section(ui, "How to fix it", "");
-            theme::prose(ui, &finding.remediation, theme::TEXT);
-            ui.add_space(6.0);
-        }
-
-        let fixes = fixes(&project, &finding);
-        if !fixes.is_empty() {
-            theme::section(
-                ui,
-                "Settings to copy",
-                "Chosen from what the site's responses say it runs on.",
-            );
-            let chosen = self.findings.fix_stack.min(fixes.len() - 1);
-            ui.horizontal_wrapped(|ui| {
-                for (index, fix) in fixes.iter().enumerate() {
-                    if ui
-                        .add(egui::Button::selectable(chosen == index, fix.stack))
-                        .clicked()
-                    {
-                        self.findings.fix_stack = index;
-                    }
-                }
-            });
-            let fix = &fixes[chosen];
-            theme::prose(ui, fix.place, theme::MUTED);
-            let mut snippet = fix.snippet.clone();
-            ui.add(
-                egui::TextEdit::multiline(&mut snippet)
-                    .code_editor()
-                    .desired_width(f32::INFINITY)
-                    .interactive(true),
-            );
-            if ui.button("Copy").clicked() {
-                ui.ctx().copy_text(fix.snippet.clone());
-                self.tell("Copied", true);
-            }
-            if let Some(note) = fix.note {
-                theme::prose(ui, note, theme::WARN);
-            }
             ui.add_space(6.0);
         }
 
@@ -597,14 +548,6 @@ impl App {
                             egui::TextEdit::multiline(&mut editor.text.description)
                                 .hint_text("What the problem is and how it was found")
                                 .desired_rows(4)
-                                .desired_width(f32::INFINITY),
-                        );
-                        ui.end_row();
-
-                        ui.label("How to fix it");
-                        ui.add(
-                            egui::TextEdit::multiline(&mut editor.text.remediation)
-                                .desired_rows(3)
                                 .desired_width(f32::INFINITY),
                         );
                         ui.end_row();
