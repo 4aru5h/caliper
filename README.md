@@ -1,6 +1,6 @@
 # Caliper
 
-Caliper checks the security of a small business's website, email domain and office network, and turns the results into a report the owner can read. Each finding comes with a CVSS 3.1 score, a plain-language explanation of what is wrong, and where it was seen.
+Caliper checks the security of a business's website, email domain and office network, and turns the results into a report the owner can read. Each finding comes with a CVSS 3.1 score, a plain-language explanation of what is wrong, and where it was seen.
 
 It comes as a command-line tool, `caliper`, and a desktop app, `caliper-desktop`. Both use the same engine and project files. Both are written in Rust.
 
@@ -10,9 +10,10 @@ It comes as a command-line tool, `caliper`, and a desktop app, `caliper-desktop`
 
 ## What it finds
 
-- **Websites:** files left public by mistake (`.env`, `.git`, backups, database dumps), WordPress plugins and themes with known vulnerabilities, outdated JavaScript libraries, keys left in scripts, CORS, TLS, cookie and security-header problems, and insecure forms
-- **Email domains:** whether anyone can send email in the company's name (SPF, DMARC, DKIM), plus CAA and DNSSEC
-- **Office networks:** exposed remote access, databases, file sharing, unencrypted logins and admin panels
+- **Websites:** exposed files (`.env`, `.git`, backups, database dumps), public OpenAPI/Swagger specs and GraphQL introspection, open cloud storage (Firebase, S3, GCS, Azure Blob) and Supabase master keys, WordPress and server-stack CVEs (with CISA KEV actively-exploited tagging), outdated JavaScript libraries, entropy-filtered secrets in scripts (including AWS, Stripe, Razorpay, Cashfree, MSG91, Brevo, Zoho, Gupshup), CORS, TLS, cookies, security headers, insecure forms, and optional `--deep` headless DOM rendering
+- **Email & DNS:** whether anyone can send email in the company's name (SPF incl. >10 lookup & broken includes, DMARC, DKIM, BIMI, MTA-STS policy file), CAA, DNSSEC, passive subdomain discovery (crt.sh + CertSpotter backup), dangling-CNAME subdomain takeovers (`--check-takeovers`), and optional lookalike-domain checks (`--check-lookalikes`)
+- **Office networks:** exposed remote access, databases, file sharing, unencrypted logins, OpenSSH banners, and admin panels
+- **Attack chains:** correlates related open findings (such as spoofable email + published addresses, or leaked credentials + exposed APIs) into plain-English attack paths
 
 Caliper is non-destructive. It sends ordinary, low-volume requests, and never sends exploit payloads, guesses passwords or submits forms. Flaws that need that kind of testing, such as unsafe file uploads, are pointed out for a person to test. What that person finds can then be added to the report.
 
@@ -43,7 +44,7 @@ cargo run -p caliper-engine --example vulnerable_site
 caliper http://127.0.0.1:8088 --authorized-by "Demo Owner"
 ```
 
-For WordPress vulnerability matching, install the data once with a free [Wordfence Intelligence](https://www.wordfence.com/products/wordfence-intelligence/) key: `caliper update-data --wordfence-key KEY`.
+Run `caliper update-data` once to install the free [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) actively-exploited catalog (no API key needed). For WordPress plugin/theme CVE matching, pass a free [Wordfence Intelligence](https://www.wordfence.com/products/wordfence-intelligence/) key: `caliper update-data --wordfence-key KEY`.
 
 ## More
 
