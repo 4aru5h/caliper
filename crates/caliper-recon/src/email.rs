@@ -1,6 +1,6 @@
 //! SPF, DMARC and DKIM.
 
-use caliper_core::{DomainName, Finding, RecordKind};
+use caliper_core::{DomainName, Evidence, Finding, Location, RecordKind, WebAnswer};
 
 use crate::{Answers, Unanswered, Verdict, seen, with_parents};
 
@@ -8,7 +8,9 @@ pub const SPF: &str = "email.spf";
 pub const DMARC: &str = "email.dmarc";
 pub const DKIM: &str = "email.dkim";
 pub const MTA_STS: &str = "dns.mta-sts";
+pub const MTA_STS_POLICY: &str = "dns.mta-sts-policy";
 pub const TLSRPT: &str = "dns.tlsrpt";
+pub const BIMI: &str = "email.bimi";
 
 /// Mail servers give up on an SPF record that needs more lookups than this.
 const SPF_LOOKUP_LIMIT: usize = 10;
@@ -104,6 +106,30 @@ fn spf_lookups(answers: &Answers<'_>, record: &str) -> Result<usize, Unanswered>
     Ok(count)
 }
 
+/// Lists that the record includes, or redirects to, that have no SPF
+/// record. RFC 7208 makes this a permanent error, so mail servers stop
+/// checking. Names whose answer is missing are left out, as nothing can be
+/// said about them.
+fn spf_broken(answers: &Answers<'_>, record: &str) -> Vec<String> {
+    let mut broken = Vec::new();
+    let mut visited: Vec<String> = Vec::new();
+    let mut records = vec![record.to_owned()];
+    while let Some(record) = records.pop() {
+        for name in spf_references(&record) {
+            if visited.contains(&name) || visited.len() >= SPF_LOOKUP_LIMIT {
+                continue;
+            }
+            visited.push(name.clone());
+            match spf_record(answers, &name) {
+                Ok(Some(next)) => records.push(next.clone()),
+                Ok(None) => broken.push(name),
+                Err(Unanswered) => {}
+            }
+        }
+    }
+    broken
+}
+
 /// What the record says about senders it doesn't list, such as `-`.
 fn spf_default(answers: &Answers<'_>, record: &str) -> Result<char, Unanswered> {
     let mut record = record.to_owned();
@@ -139,7 +165,6 @@ pub fn check_spf(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
         let mut finding = if records.is_empty() {
             let mut finding = finding(SPF, "missing", "No SPF Record", PARTIAL_SPOOFING);
             finding.description = "The domain has no SPF record, so receiving mail servers can't tell which servers may send email for it.".into();
-            finding.remediation = "Add a TXT record that lists every service that sends your email and ends in `~all`, for example `v=spf1 include:_spf.google.com ~all` for Google Workspace. If the domain never sends email, use `v=spf1 -all`.".into();
             finding.evidence = vec![seen(
                 name,
                 RecordKind::Txt,
@@ -149,7 +174,6 @@ pub fn check_spf(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
         } else {
             let mut finding = finding(SPF, "multiple", "Several SPF Records", PARTIAL_SPOOFING);
             finding.description = "The domain has more than one SPF record. The standard requires mail servers to treat this as an error, so none of them has any effect.".into();
-            finding.remediation = "Combine them into a single record that starts with one `v=spf1` and ends with one `all`.".into();
             finding.evidence = records
                 .iter()
                 .map(|record| seen(name, RecordKind::Txt, quoted(record)))
@@ -171,9 +195,6 @@ pub fn check_spf(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
                 SPOOFING,
             );
             finding.description = "The SPF record ends in `+all`, which approves every server on the internet to send email for this domain.".into();
-            finding.remediation =
-                "List the services that send your email, and end the record with `~all` instead."
-                    .into();
             findings.push(finding);
         }
         '?' => {
@@ -184,7 +205,6 @@ pub fn check_spf(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
                 HARDER_SPOOFING,
             );
             finding.description = "The SPF record has no `all` rule, or ends in `?all`, so it says nothing about servers that aren't on the list.".into();
-            finding.remediation = "Check that the record lists every service that sends your email, then end it with `~all`.".into();
             findings.push(finding);
         }
         _ => {}
@@ -197,12 +217,40 @@ pub fn check_spf(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
             HARDER_SPOOFING,
         );
         finding.description = "Checking the SPF record takes more than 10 DNS lookups. The standard requires mail servers to stop there and treat the record as an error.".into();
-        finding.remediation = "Remove services you no longer use. If it is still too long, send some kinds of email from a subdomain with its own SPF record.".into();
+        findings.push(finding);
+    }
+    let broken = spf_broken(answers, record);
+    if !broken.is_empty() {
+        let mut finding = finding(
+            SPF,
+            "broken-include",
+            "SPF Record Includes Lists That Don't Exist",
+            HARDER_SPOOFING,
+        );
+        finding.description = format!(
+            "The SPF record includes or redirects to {}, which has no SPF record. The standard makes this a permanent error, so mail servers that follow it stop checking, and some reject the company's real email.",
+            broken
+                .iter()
+                .map(|name| format!("`{name}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        finding.references = vec![reference.into()];
+        finding.evidence.clone_from(&evidence);
+        for name in &broken {
+            finding.evidence.push(seen(
+                name,
+                RecordKind::Txt,
+                "Has no record that starts with `v=spf1`",
+            ));
+        }
         findings.push(finding);
     }
     for finding in &mut findings {
         finding.references = vec![reference.into()];
-        finding.evidence.clone_from(&evidence);
+        if finding.evidence.is_empty() {
+            finding.evidence.clone_from(&evidence);
+        }
     }
     Ok(findings)
 }
@@ -260,7 +308,6 @@ pub fn check_dmarc(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
                         PARTIAL_SPOOFING,
                     );
                     finding.description = "The DMARC policy is `none`, or applies to none of the email (`pct=0`), so mail servers deliver email that fails the checks as if nothing were wrong.".into();
-                    finding.remediation = "Add an address to the record's `rua` tag to receive reports. Once they show that your real email passes, change the policy to `p=quarantine`, and later to `p=reject`.".into();
                     finding
                 } else if own && !enforces(for_subdomains, record) {
                     let mut finding = finding(
@@ -270,7 +317,6 @@ pub fn check_dmarc(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
                         HARDER_SPOOFING,
                     );
                     finding.description = "The DMARC record protects the domain itself, but `sp=none` tells mail servers to accept fake email from its subdomains, including ones that don't exist.".into();
-                    finding.remediation = "Remove the `sp` tag, so that subdomains get the same protection, or set it to `sp=reject`. First check that no subdomain sends email that fails the checks.".into();
                     finding
                 } else {
                     return Ok(Vec::new());
@@ -279,7 +325,6 @@ pub fn check_dmarc(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
             _ => {
                 let mut finding = finding(DMARC, "multiple", "Several DMARC Records", SPOOFING);
                 finding.description = "There is more than one DMARC record. The standard requires mail servers to ignore all of them.".into();
-                finding.remediation = "Keep one DMARC record and delete the others.".into();
                 finding
             }
         };
@@ -290,7 +335,6 @@ pub fn check_dmarc(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
 
     let mut missing = finding(DMARC, "missing", "No DMARC Record", SPOOFING);
     missing.description = "The domain has no DMARC record, so mail servers aren't told what to do with email that only pretends to come from it. Most will deliver it.".into();
-    missing.remediation = "Add a TXT record named `_dmarc` with `v=DMARC1; p=none; rua=mailto:you@yourdomain`, using an address that you read. Once the reports show that your real email passes, change the policy to `p=quarantine`, and later to `p=reject`.".into();
     missing.references = vec![reference.into()];
     missing.evidence = vec![seen(
         &format!("_dmarc.{domain}"),
@@ -343,7 +387,6 @@ pub fn check_dkim(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
     let mut finding = finding(DKIM, "weak-key", "Weak DKIM Key", HARDER_SPOOFING);
     finding.cwe = Some(326);
     finding.description = "A DKIM key is shorter than 1,024 bits. Keys of this size can be broken, which would let someone sign fake email.".into();
-    finding.remediation = "Create a new 2,048-bit key with your email provider, publish it under a new name, and then remove the old one.".into();
     finding.references = vec!["https://www.rfc-editor.org/rfc/rfc8301".into()];
     finding.evidence = evidence;
     Ok(vec![finding])
@@ -370,7 +413,6 @@ pub fn check_mta_sts(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
     }
     let mut finding = Finding::automated(MTA_STS, Some("missing"), "No MTA-STS Record");
     finding.description = "The domain receives email (has MX records) but has no MTA-STS TXT record, so sending mail servers are not required to enforce TLS when delivering mail.".into();
-    finding.remediation = "Publish an MTA-STS policy at `https://mta-sts.<domain>/.well-known/mta-sts.txt` and add a TXT record at `_mta-sts` with `v=STSv1; id=<timestamp>`.".into();
     finding.references = vec!["https://www.rfc-editor.org/rfc/rfc8461".into()];
     finding.evidence = vec![seen(
         &name,
@@ -399,9 +441,6 @@ pub fn check_tlsrpt(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
     }
     let mut finding = Finding::automated(TLSRPT, Some("missing"), "No SMTP TLS-RPT Record");
     finding.description = "The domain receives email but has no TLS-RPT record, so sending mail servers cannot report TLS negotiation failures.".into();
-    finding.remediation =
-        "Add a TXT record at `_smtp._tls` such as `v=TLSRPTv1; rua=mailto:tls-reports@yourdomain`."
-            .into();
     finding.references = vec!["https://www.rfc-editor.org/rfc/rfc8460".into()];
     finding.evidence = vec![seen(
         &name,
@@ -419,4 +458,221 @@ fn quoted(record: &str) -> String {
         ""
     };
     format!("`{}{dots}`", short.replace('`', "'"))
+}
+
+/// Whether the domain's DMARC record makes mail servers block or quarantine
+/// all fake email: the condition for inboxes to show a BIMI logo.
+fn dmarc_enforced(domain: &DomainName, answers: &Answers<'_>) -> Result<bool, Unanswered> {
+    let name = format!("_dmarc.{domain}");
+    let records = answers.records(&name, RecordKind::Txt)?;
+    let mut dmarc = records.iter().filter(|record| is_dmarc(record));
+    let (Some(record), None) = (dmarc.next(), dmarc.next()) else {
+        return Ok(false);
+    };
+    let policy = tag(record, "p").unwrap_or("none");
+    let partial = tag(record, "pct").is_some_and(|percent| percent.trim() != "100");
+    Ok(enforces(policy, record) && !partial)
+}
+
+pub fn bimi_name(domain: &str) -> String {
+    format!("default._bimi.{domain}")
+}
+
+/// BIMI, the record that lets inboxes show the company's logo beside its
+/// email. Having none isn't reported: it is optional.
+pub fn check_bimi(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
+    let name = bimi_name(domain.as_str());
+    let records = answers.records(&name, RecordKind::Txt)?;
+    let Some(record) = records.iter().find(|record| {
+        record
+            .split(';')
+            .next()
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<String>()
+            .eq_ignore_ascii_case("v=BIMI1")
+    }) else {
+        return Ok(Vec::new());
+    };
+    let logo = tag(record, "l").unwrap_or_default();
+    let certificate = tag(record, "a").unwrap_or_default();
+    // An empty record says that the domain has no logo on purpose.
+    if logo.is_empty() && certificate.is_empty() {
+        return Ok(Vec::new());
+    }
+    let reference = "https://bimigroup.org/implementation-guide/";
+    let evidence = vec![seen(&name, RecordKind::Txt, quoted(record))];
+    let logo_ok = logo.to_ascii_lowercase().starts_with("https://")
+        && logo.to_ascii_lowercase().ends_with(".svg");
+    let mut finding = if !logo_ok {
+        let mut finding = Finding::automated(BIMI, Some("invalid"), "BIMI Record Is Invalid");
+        finding.description = "The BIMI record doesn't point to the logo as an `https://` address of an SVG file, so inboxes ignore it.".into();
+        finding
+    } else if !dmarc_enforced(domain, answers)? {
+        let mut finding = Finding::automated(
+            BIMI,
+            Some("unenforced"),
+            "BIMI Logo Can't Be Shown Without an Enforced DMARC Policy",
+        );
+        finding.description = "The domain publishes a BIMI logo, but its DMARC policy doesn't quarantine or reject all fake email. Inboxes show the logo only for domains that do, so it isn't shown.".into();
+        finding
+    } else {
+        return Ok(Vec::new());
+    };
+    finding.references = vec![reference.into()];
+    finding.evidence = evidence;
+    Ok(vec![finding])
+}
+
+/// An MTA-STS policy, as RFC 8461 defines it.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Policy {
+    pub version: Option<String>,
+    pub mode: Option<String>,
+    pub max_age: Option<u64>,
+    pub mx: Vec<String>,
+}
+
+pub fn parse_policy(text: &str) -> Policy {
+    let mut policy = Policy::default();
+    for line in text.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let value = value.trim();
+        match key.trim().to_ascii_lowercase().as_str() {
+            "version" => policy.version = Some(value.to_owned()),
+            "mode" => policy.mode = Some(value.to_ascii_lowercase()),
+            "max_age" => policy.max_age = value.parse().ok(),
+            "mx" => policy.mx.push(value.to_ascii_lowercase()),
+            _ => {}
+        }
+    }
+    policy
+}
+
+/// Whether an MX host matches a policy's pattern, such as `*.example.com`.
+/// A wildcard stands for exactly one label.
+fn mx_matches(pattern: &str, host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    let pattern = pattern.trim_end_matches('.');
+    match pattern.strip_prefix("*.") {
+        Some(rest) => host
+            .split_once('.')
+            .is_some_and(|(label, parent)| !label.is_empty() && parent == rest),
+        None => host == pattern,
+    }
+}
+
+/// The MTA-STS policy file, when the domain says it has one.
+pub fn check_mta_sts_policy(
+    domain: &DomainName,
+    answers: &Answers<'_>,
+    web: &[WebAnswer],
+) -> Verdict {
+    let name = format!("_mta-sts.{domain}");
+    let has_sts = answers.records(&name, RecordKind::Txt)?.iter().any(|r| {
+        r.split(';')
+            .next()
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<String>()
+            .eq_ignore_ascii_case("v=STSv1")
+    });
+    if !has_sts {
+        return Ok(Vec::new());
+    }
+    let host = format!("mta-sts.{domain}");
+    let Some(answer) = web.iter().find(|answer| {
+        answer.url.host_str() == Some(host.as_str())
+            && answer.url.path() == "/.well-known/mta-sts.txt"
+    }) else {
+        // The file wasn't asked for. Findings about it stay unchecked, as
+        // they were seen at its address, which this check didn't answer.
+        return Ok(Vec::new());
+    };
+    let reference = "https://www.rfc-editor.org/rfc/rfc8461";
+    let at = |detail: String| Evidence::automated(Location::Web(answer.url.clone()), detail);
+    let mut finding = if !answer.answered() || answer.status != 200 {
+        let why = match (&answer.error, answer.status) {
+            (Some(error), _) => error.clone(),
+            (None, status) => format!("it answered with HTTP {status}"),
+        };
+        let mut finding = Finding::automated(
+            MTA_STS_POLICY,
+            Some("unreachable"),
+            "MTA-STS Policy Can't Be Fetched",
+        );
+        finding.description = format!(
+            "The domain says it has an MTA-STS policy, but the policy file at {} can't be fetched: {why}. Mail servers then treat the domain as having no policy, and may deliver its email without encryption.",
+            answer.url
+        );
+        finding.evidence = vec![at(format!("Not fetched: {why}"))];
+        finding
+    } else {
+        let policy = parse_policy(answer.text.as_deref().unwrap_or_default());
+        let mode = policy.mode.as_deref().unwrap_or_default();
+        let valid = policy.version.as_deref() == Some("STSv1")
+            && matches!(mode, "enforce" | "testing" | "none")
+            && policy.max_age.is_some_and(|age| age <= 31_557_600)
+            && (mode == "none" || !policy.mx.is_empty());
+        if !valid {
+            let mut finding =
+                Finding::automated(MTA_STS_POLICY, Some("invalid"), "MTA-STS Policy Is Invalid");
+            finding.description = "The MTA-STS policy file is missing a required line, such as `version: STSv1`, a `mode`, a `max_age` of at most a year, or the `mx` lines. Mail servers ignore a policy they can't read.".into();
+            finding.evidence = vec![at(
+                "The policy can't be read as RFC 8461 requires".to_owned()
+            )];
+            finding
+        } else if mode != "enforce" {
+            let mut finding = Finding::automated(
+                MTA_STS_POLICY,
+                Some("testing"),
+                "MTA-STS Policy Doesn't Enforce Encryption",
+            );
+            finding.description = format!(
+                "The MTA-STS policy is in `{mode}` mode, so mail servers deliver the domain's email even when its encryption can't be checked. Someone who can intercept the connection could then read or change it."
+            );
+            finding.evidence = vec![at(format!("`mode: {mode}`"))];
+            finding
+        } else {
+            let hosts: Vec<String> = answers
+                .records(domain.as_str(), RecordKind::Mx)?
+                .iter()
+                .filter_map(|record| record.split_whitespace().last())
+                .map(|host| host.trim_end_matches('.').to_ascii_lowercase())
+                .filter(|host| !host.is_empty())
+                .collect();
+            let unlisted: Vec<&String> = hosts
+                .iter()
+                .filter(|host| !policy.mx.iter().any(|pattern| mx_matches(pattern, host)))
+                .collect();
+            if unlisted.is_empty() {
+                return Ok(Vec::new());
+            }
+            let mut finding = finding(
+                MTA_STS_POLICY,
+                "mx-mismatch",
+                "MTA-STS Policy Doesn't Name the Mail Servers",
+                "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L",
+            );
+            finding.cwe = Some(1188);
+            let names: Vec<String> = unlisted.iter().map(|host| format!("`{host}`")).collect();
+            finding.description = format!(
+                "The MTA-STS policy enforces encryption, but doesn't list the mail server {}. Mail servers that follow the policy refuse to deliver to a server it doesn't list, so some of the company's email may not arrive.",
+                names.join(", ")
+            );
+            finding.evidence = vec![
+                at(format!("Lists `{}`", policy.mx.join("`, `"))),
+                seen(
+                    domain.as_str(),
+                    RecordKind::Mx,
+                    format!("Mail goes to {}", names.join(", ")),
+                ),
+            ];
+            finding
+        }
+    };
+    finding.references = vec![reference.into()];
+    Ok(vec![finding])
 }

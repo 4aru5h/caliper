@@ -1,4 +1,4 @@
-# Caliper user guide
+# Caliper
 
 Caliper checks the security of a business's website, email domain and office network, and turns the results into reports you can hand to the client.
 
@@ -32,7 +32,7 @@ cargo run -p caliper-engine --example vulnerable_site          # serves http://1
 caliper http://127.0.0.1:8088 --authorized-by "Demo Owner"
 ```
 
-The [screenshots](../screenshots/README.md) show this demo in the terminal and in the desktop app.
+The [screenshots](screenshots/README.md) show this demo in the terminal and in the desktop app.
 
 ## Getting started
 
@@ -103,7 +103,7 @@ Caliper speaks plain language by default. **Nerd Mode**, `--nerd` on any command
 | `caliper confirm`, `dismiss` or `reopen PROJECT N...` | Sets the review status of findings |
 | `caliper add PROJECT --title ... --vector ...` | Adds a finding you verified by hand, with its score, place and what you saw |
 | `caliper delete PROJECT N...` | Deletes findings you added by hand |
-| `caliper update-data --wordfence-key KEY` | Installs the WordPress vulnerability data (see below) |
+| `caliper update-data [--wordfence-key KEY]` | Installs CISA's list of exploited vulnerabilities, and the WordPress vulnerability data if you give a key (see below) |
 | `caliper set PROJECT` | Shows or sets the client, title, your name and contact |
 | `caliper notes PROJECT` | Shows or writes this month's notes for the owner report |
 
@@ -125,6 +125,11 @@ Useful options when scanning:
 | `--no-subdomains` | | Don't look for subdomains in the public log of certificates |
 | `--no-file-checks` | | Don't ask for files left public by mistake |
 | `--no-wordpress-lookup` | | Don't ask the WordPress directory for the newest plugin versions |
+| `--no-api-checks` | | Don't ask the GraphQL endpoints, API descriptions and cloud storage that the site's code names |
+| `--deep` | off | Also open up to 5 pages in the installed Edge or Chrome, to see links, scripts and forms that their scripts add |
+| `--check-takeovers` | off | Visit subdomains whose alias points to a hosting service, to confirm a takeover risk |
+| `--include-subdomains` | off | Visit every subdomain found (up to 50) and read its certificate. Needs permission for all of them. |
+| `--check-lookalikes` | off | Ask DNS about up to 40 domains that look like this one |
 
 `caliper --help` lists everything.
 
@@ -142,6 +147,11 @@ Useful options when scanning:
 - Files left public by mistake: `.env`, `.git`, `.svn`, backups and database dumps, copies of `wp-config.php`, `.htpasswd`, cloud and deployment credentials, `phpinfo()`, Apache's `server-status`, Spring's `actuator/env`, `.DS_Store`, WordPress's debug log, and folder listings. About 20 to 30 ordinary requests to a fixed list of addresses. A file counts only if its contents prove what it is, as many sites answer every address with their home page, and only the names of the settings in it are recorded, never their values.
 - WordPress, its plugins and themes, and their versions, read from file addresses, the generator tag, plugin readme files and theme style sheets. Versions with published vulnerabilities, out-of-date versions, plugins withdrawn from the WordPress directory, the REST API listing login names, and XML-RPC.
 - Upload forms, which are pointed out for testing by hand
+- The site's API: the paths its code calls, the pages a Next.js build lists, public OpenAPI (Swagger) descriptions, and GraphQL schemas that anyone can read. Each GraphQL endpoint gets one `GET` asking for the names of its types, nothing else.
+- Cloud storage and databases that the site's own code names: Firebase databases anyone can read, and S3, Google Cloud and Azure storage that lists its files. Each gets one `GET` for at most five names; no file is downloaded. These are the only addresses outside the scope that Caliper asks anything, and `caliper show` and the report say which.
+- Keys in pages and scripts, including Razorpay, Cashfree, MSG91, Brevo, Zoho, Gupshup, Supabase master keys (decoded locally, never used), AWS, Stripe, GitHub, Slack, database addresses with passwords and private keys. Values found by their name must look random, so placeholders don't count. Only the first characters are ever recorded.
+- The software behind the site, such as nginx, Apache, IIS, PHP, Next.js, Laravel, Django, Drupal, Magento, Grafana and phpMyAdmin, and versions with well-known serious vulnerabilities. OpenSSH versions are read from network scans.
+- Email addresses at the company's own domain that the site publishes
 
 The checks only read what the site returns. Caliper never submits forms, guesses passwords or sends attack payloads, and it skips links that look like actions, such as `/logout` or `?remove_item=`.
 
@@ -150,7 +160,12 @@ The checks only read what the site returns. Caliper never submits forms, guesses
 - DMARC: missing, not blocking fake email, or leaving subdomains unprotected
 - DKIM keys that are too short. Not finding a key is never reported as DKIM being off, because keys can have any name.
 - CAA records and DNSSEC
-- Subdomains named in public certificates. They are listed, never contacted.
+- SPF records that include lists that don't exist, a permanent error under RFC 7208
+- The MTA-STS policy file, when the domain says it has one: whether it can be fetched, is valid, enforces encryption and names the real mail servers. This is the one file a domain check fetches by default; it is published for every mail server to read.
+- BIMI logo records that are broken or can't be shown
+- Subdomains named in public certificates (crt.sh, or CertSpotter if crt.sh doesn't answer), and subdomains whose DNS alias points to a hosting service that no longer holds them. These are found with DNS. With `--check-takeovers`, subdomains that point to services such as GitHub Pages or Heroku get one visit, to see the service's page for unclaimed addresses.
+- With `--include-subdomains`: forgotten test, old and admin sites, and expired certificates
+- With `--check-lookalikes`: registered domains that look like the company's, found with DNS alone
 
 **Office networks**
 - Telnet and FTP, which send passwords unencrypted
@@ -164,12 +179,20 @@ A network scan accepts a private range of up to 1,024 addresses, or one public a
 ### What it can't tell you
 
 - It doesn't log in, so it sees only public pages.
-- It reads links in the HTML. Pages that a single-page app builds in the browser may be missed.
+- It reads links in the HTML. Pages that a single-page app builds in the browser may be missed, unless you add `--deep`.
 - It can't test for flaws such as SQL injection, broken access control or unsafe file uploads, because that means sending input meant to make the site misbehave. Check for those by hand and add what you find with `caliper add` or **Add finding** in the app.
 - It recognizes common libraries by their address or header comment. Libraries bundled without either are missed.
 - A network scan misses devices that answer on none of the ports it tries, and sees only what is reachable from where it runs.
 
 The report lists anything a scan left out, such as pages beyond the limit. A report with no findings doesn't prove that anything is secure.
+
+### Attack chains
+
+Some findings are much worse together, so reports, `caliper show` and the app group them into attack chains, such as weak email protection plus published staff addresses (invoice fraud), a vulnerable WordPress plugin plus a public list of login names (site takeover), or a leaked key plus an open API or cloud store (data exposure). A chain goes away when any of its findings is fixed or dismissed.
+
+### Exploited vulnerabilities
+
+`caliper update-data` downloads CISA's [Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog), which is public and needs no key. Findings whose CVEs are on it are marked "Actively exploited in the wild (CISA KEV)" everywhere. Install it again now and then, and run `caliper recheck` to mark existing findings.
 
 ### WordPress vulnerability data
 
@@ -178,6 +201,8 @@ Known vulnerabilities in WordPress, plugins and themes come from [Wordfence Inte
 ```
 caliper update-data --wordfence-key YOUR_KEY
 ```
+
+This installs CISA's list too.
 
 or under Settings in the app. The key is used for the download and not stored. Without the data, WordPress software is still recognized and reported when it is out of date or withdrawn, but not matched against published vulnerabilities.
 
@@ -205,4 +230,8 @@ cargo run -p caliper-reporter --example sample -- FOLDER      # writes a sample 
 cargo run -p caliper-auditor --example update_advisories      # refreshes the library vulnerabilities
 ```
 
-Library vulnerability data comes from [OSV](https://osv.dev), which includes the GitHub Advisory Database (CC BY 4.0). The embedded fonts, Plus Jakarta Sans and IBM Plex Mono, use the SIL Open Font License; see `../assets/fonts`.
+Library vulnerability data comes from [OSV](https://osv.dev), which includes the GitHub Advisory Database (CC BY 4.0). The embedded fonts, Plus Jakarta Sans and IBM Plex Mono, use the SIL Open Font License; see `assets/fonts`.
+
+## License
+
+Caliper is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use needs a separate license from the author.

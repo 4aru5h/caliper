@@ -118,6 +118,48 @@ struct ScanOptions {
     /// Don't ask the WordPress directory for the newest plugin versions.
     #[arg(long)]
     no_wordpress_lookup: bool,
+
+    /// Don't ask the GraphQL endpoints and API descriptions that the site's
+    /// code names, or the cloud storage it refers to, their one read-only
+    /// question each.
+    #[arg(long)]
+    no_api_checks: bool,
+
+    /// Also open up to 5 pages in the installed Edge or Chrome, to see links,
+    /// scripts and forms that the pages' own scripts add. Slower.
+    #[arg(long)]
+    deep: bool,
+}
+
+/// What a domain check may do beyond asking DNS about the domain.
+#[derive(Debug, Clone, Copy, Args)]
+struct DomainReach {
+    /// Visit subdomains whose alias points to a hosting service (one GET /
+    /// each), to confirm that the service no longer holds them.
+    #[arg(long)]
+    check_takeovers: bool,
+
+    /// Visit every subdomain found (up to 50) and read its certificate, to
+    /// find forgotten test, old and admin sites. Needs permission for all of
+    /// the domain's subdomains.
+    #[arg(long)]
+    include_subdomains: bool,
+
+    /// Ask DNS about up to 40 domains that look like this one, such as
+    /// examp1e.com, to see which are registered.
+    #[arg(long)]
+    check_lookalikes: bool,
+}
+
+impl DomainReach {
+    /// What the authorization covers, in words.
+    fn describe(self, domain: &str) -> String {
+        if self.include_subdomains || self.check_takeovers {
+            format!("{domain} and its subdomains")
+        } else {
+            domain.to_owned()
+        }
+    }
 }
 
 impl ScanOptions {
@@ -133,6 +175,8 @@ impl ScanOptions {
             no_scripts,
             no_file_checks,
             no_wordpress_lookup,
+            no_api_checks,
+            deep,
         } = self;
         permission.authorized_by.is_none()
             && permission.auth_ref.is_none()
@@ -144,6 +188,8 @@ impl ScanOptions {
             && (*max_pages, *max_depth, *delay_ms, *no_scripts) == (50, 3, 250, false)
             && !*no_file_checks
             && !*no_wordpress_lookup
+            && !*no_api_checks
+            && !*deep
     }
 }
 
@@ -178,6 +224,9 @@ enum Commands {
         #[arg(long)]
         no_subdomains: bool,
 
+        #[command(flatten)]
+        reach: DomainReach,
+
         /// Export a report right after the audit (.pdf, .html or .sarif).
         #[arg(long)]
         report: Option<PathBuf>,
@@ -207,6 +256,9 @@ enum Commands {
         /// Don't look for subdomains in the public list of certificates.
         #[arg(long)]
         no_subdomains: bool,
+
+        #[command(flatten)]
+        reach: DomainReach,
 
         #[command(flatten)]
         permission: Permission,
@@ -337,6 +389,11 @@ enum Commands {
         /// Install a feed downloaded some other way, instead of downloading it.
         #[arg(long, conflicts_with = "wordfence_key")]
         from_file: Option<PathBuf>,
+
+        /// Install a copy of CISA's catalog of exploited vulnerabilities that
+        /// was downloaded some other way, instead of downloading it.
+        #[arg(long)]
+        kev_from_file: Option<PathBuf>,
     },
 
     /// Set what reports say about the client and you. Without options, shows it.
@@ -398,6 +455,7 @@ async fn main() -> ExitCode {
             network,
             selectors,
             no_subdomains,
+            reach,
             report,
             opts,
         }) => {
@@ -406,7 +464,7 @@ async fn main() -> ExitCode {
                 ports,
                 network,
                 selectors,
-                !no_subdomains,
+                (!no_subdomains, reach),
                 report,
                 opts,
                 nerd,
@@ -418,6 +476,7 @@ async fn main() -> ExitCode {
             domain,
             selectors,
             no_subdomains,
+            reach,
             permission,
             destination,
         }) => {
@@ -425,9 +484,12 @@ async fn main() -> ExitCode {
                 domain,
                 selectors,
                 subdomains: !no_subdomains,
+                check_takeovers: reach.check_takeovers,
+                include_subdomains: reach.include_subdomains,
+                lookalikes: reach.check_lookalikes,
                 ..ReconRequest::default()
             };
-            run_recon(request, permission, destination, nerd).await
+            run_recon(request, reach, permission, destination, nerd).await
         }
         Some(Commands::Network {
             range,
@@ -486,7 +548,8 @@ async fn main() -> ExitCode {
         Some(Commands::UpdateData {
             wordfence_key,
             from_file,
-        }) => run_update_data(wordfence_key, from_file).await,
+            kev_from_file,
+        }) => run_update_data(wordfence_key, from_file, kev_from_file).await,
         Some(Commands::Set {
             project,
             client,
@@ -541,7 +604,7 @@ async fn run_audit(
     scan_ports: bool,
     extra_network: Option<String>,
     selectors: Vec<String>,
-    subdomains: bool,
+    (subdomains, reach): (bool, DomainReach),
     report_out: Option<PathBuf>,
     opts: ScanOptions,
     nerd: bool,
@@ -593,6 +656,8 @@ async fn run_audit(
             fetch_scripts: !opts.no_scripts,
             probe_files: !opts.no_file_checks,
             wordpress_lookup: !opts.no_wordpress_lookup,
+            api_checks: !opts.no_api_checks,
+            deep: opts.deep,
             add_to_project: add,
         }
         .prepare()
@@ -612,6 +677,9 @@ async fn run_audit(
             domain: domain.to_string(),
             selectors: selectors.clone(),
             subdomains,
+            check_takeovers: reach.check_takeovers,
+            include_subdomains: reach.include_subdomains,
+            lookalikes: reach.check_lookalikes,
             authorized_by: "not asked yet".to_owned(),
             auth_ref: opts.permission.auth_ref.clone(),
             client: client.clone(),
@@ -636,7 +704,7 @@ async fn run_audit(
 
     let mut scope_parts = vec![url.to_string()];
     if let Some(domain) = &domain {
-        scope_parts.push(format!("domain {domain}"));
+        scope_parts.push(format!("domain {}", reach.describe(domain.as_str())));
     }
     for range in &network_ranges {
         scope_parts.push(format!("ports on {range}"));
@@ -658,6 +726,9 @@ async fn run_audit(
                 domain: domain.to_string(),
                 selectors,
                 subdomains,
+                check_takeovers: reach.check_takeovers,
+                include_subdomains: reach.include_subdomains,
+                lookalikes: reach.check_lookalikes,
                 authorized_by: authorized_by.clone(),
                 auth_ref: opts.permission.auth_ref.clone(),
                 client: client.clone(),
@@ -740,6 +811,8 @@ async fn run_scan(url: String, opts: ScanOptions, nerd: bool) -> Result<(), Stri
             fetch_scripts: !opts.no_scripts,
             probe_files: !opts.no_file_checks,
             wordpress_lookup: !opts.no_wordpress_lookup,
+            api_checks: !opts.no_api_checks,
+            deep: opts.deep,
             add_to_project: add,
         }
         .prepare()?;
@@ -751,11 +824,12 @@ async fn run_scan(url: String, opts: ScanOptions, nerd: bool) -> Result<(), Stri
 
 async fn run_recon(
     request: ReconRequest,
+    reach: DomainReach,
     permission: Permission,
     destination: Destination,
     nerd: bool,
 ) -> Result<(), String> {
-    let name = request.domain.clone();
+    let name = reach.describe(request.domain.trim());
     let build = |authorized_by| {
         let request = ReconRequest {
             authorized_by,
@@ -1015,6 +1089,18 @@ fn show(project: &AssessmentProject, nerd: bool) {
         let software = website.scan.iter().flat_map(|scan| &scan.software);
         software.into_iter().any(|item| item.version.is_some())
     });
+    let has_cves = project
+        .findings
+        .iter()
+        .any(|finding| finding.presence != Presence::Gone && !finding.cves().is_empty());
+    if has_cves && caliper_engine::kev_data::status().is_none() {
+        println!();
+        ui::warning(
+            "Some findings name CVEs, but they weren't checked against CISA's list of \
+             vulnerabilities exploited in real attacks, as it isn't installed. Run \
+             `caliper update-data`, then `caliper recheck`.",
+        );
+    }
     if versions_found && caliper_engine::wordpress_data::status().is_none() {
         println!();
         ui::warning(
@@ -1124,7 +1210,7 @@ fn overview() {
     command("recheck <project>", "Check only the open findings again");
     command(
         "update-data",
-        "Install WordPress vulnerability data (free Wordfence key)",
+        "Install CISA's list of exploited vulnerabilities, and WordPress data (free Wordfence key)",
     );
     anstream::println!("\n{}", heading("Review"));
     command("show <project>", "List the findings, numbered");
@@ -1392,32 +1478,80 @@ fn run_delete(path: &Path, numbers: &[usize]) -> Result<(), String> {
     Ok(())
 }
 
-async fn run_update_data(key: Option<String>, file: Option<PathBuf>) -> Result<(), String> {
-    use caliper_engine::wordpress_data;
-    let installed = match file {
-        Some(file) => wordpress_data::import(&file),
+/// Installs CISA's catalog of exploited vulnerabilities, which needs no key,
+/// and WordPress vulnerability data if a Wordfence key or file is given.
+async fn run_update_data(
+    key: Option<String>,
+    file: Option<PathBuf>,
+    kev_file: Option<PathBuf>,
+) -> Result<(), String> {
+    use caliper_engine::{kev_data, wordpress_data};
+    let mut failures = Vec::new();
+
+    let kev = match kev_file {
+        Some(file) => kev_data::import(&file),
         None => {
-            let key = key.ok_or(
-                "give your Wordfence Intelligence API key with `--wordfence-key KEY` or the \
-                 WORDFENCE_API_KEY variable; it is free from \
-                 https://www.wordfence.com/products/wordfence-intelligence/",
-            )?;
+            let spinner =
+                ui::Spinner::start("Downloading CISA's list of exploited vulnerabilities");
+            let installed = tokio::select! {
+                installed = kev_data::download() => Some(installed),
+                _ = tokio::signal::ctrl_c() => None,
+            };
+            spinner.finish();
+            installed.ok_or("stopped")?
+        }
+    };
+    match kev {
+        Ok(installed) => {
+            ui::success(&format!(
+                "Installed CISA's list of {} vulnerabilities exploited in real attacks{}",
+                installed.vulnerabilities,
+                installed
+                    .version
+                    .map(|version| format!(" (version {version})"))
+                    .unwrap_or_default()
+            ));
+            println!("Saved to {}", installed.path.display());
+        }
+        Err(error) => failures.push(format!("CISA's list: {error}")),
+    }
+
+    let wordpress = match (file, key) {
+        (Some(file), _) => Some(wordpress_data::import(&file)),
+        (None, Some(key)) => {
             let spinner = ui::Spinner::start("Downloading vulnerability data from Wordfence");
             let installed = tokio::select! {
                 installed = wordpress_data::download(&key) => Some(installed),
                 _ = tokio::signal::ctrl_c() => None,
             };
             spinner.finish();
-            installed.ok_or("stopped")?
+            Some(installed.ok_or("stopped")?)
         }
+        (None, None) => {
+            println!(
+                "WordPress data wasn't updated. To check WordPress plugins and themes, give your \
+                 free Wordfence Intelligence API key with `--wordfence-key KEY` or the \
+                 WORDFENCE_API_KEY variable."
+            );
+            None
+        }
+    };
+    match wordpress {
+        Some(Ok(installed)) => {
+            ui::success(&format!(
+                "Installed {} vulnerabilities in {} plugins, themes and WordPress versions",
+                installed.advisories, installed.software
+            ));
+            println!("Saved to {}", installed.path.display());
+        }
+        Some(Err(error)) => failures.push(format!("WordPress data: {error}")),
+        None => {}
     }
-    .map_err(|error| error.to_string())?;
-    ui::success(&format!(
-        "Installed {} vulnerabilities in {} plugins, themes and WordPress versions",
-        installed.advisories, installed.software
-    ));
-    println!("Saved to {}", installed.path.display());
-    Ok(())
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(failures.join("; "))
+    }
 }
 
 fn run_set(
@@ -1602,8 +1736,50 @@ mod tests {
             domain: "localhost".into(),
             ..ReconRequest::default()
         };
-        let scan = run_recon(request, nobody(), nowhere(), false);
+        let reach = DomainReach {
+            check_takeovers: false,
+            include_subdomains: false,
+            check_lookalikes: false,
+        };
+        let scan = run_recon(request, reach, nobody(), nowhere(), false);
         assert!(scan.await.unwrap_err().contains("not a domain name"));
+    }
+
+    #[test]
+    fn opt_in_checks_are_off_unless_asked_for() {
+        let cli = Cli::try_parse_from(["caliper", "scan", "https://example.com"]).unwrap();
+        let Some(Commands::Scan { opts, .. }) = cli.command else {
+            panic!("not a scan");
+        };
+        assert!(!opts.deep && !opts.no_api_checks);
+        let cli = Cli::try_parse_from([
+            "caliper",
+            "recon",
+            "example.com",
+            "--check-takeovers",
+            "--include-subdomains",
+            "--check-lookalikes",
+        ])
+        .unwrap();
+        let Some(Commands::Recon { reach, .. }) = cli.command else {
+            panic!("not a recon");
+        };
+        assert!(reach.check_takeovers && reach.include_subdomains && reach.check_lookalikes);
+        assert_eq!(
+            reach.describe("example.com"),
+            "example.com and its subdomains"
+        );
+        let cli = Cli::try_parse_from(["caliper", "audit", "example.com", "--deep"]).unwrap();
+        let Some(Commands::Audit { opts, reach, .. }) = cli.command else {
+            panic!("not an audit");
+        };
+        assert!(opts.deep && !reach.check_lookalikes);
+        assert_eq!(reach.describe("example.com"), "example.com");
+        assert!(
+            Cli::try_parse_from(["caliper", "--deep"])
+                .is_ok_and(|cli| !cli.direct_scan.opts.is_default()),
+            "a scan option without a site is caught"
+        );
     }
 
     #[test]

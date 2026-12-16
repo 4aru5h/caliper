@@ -9,14 +9,16 @@ use url::Url;
 use crate::extract::extract_html;
 use crate::scope::looks_like_action_url;
 use crate::{
-    CrawlError, CrawlOptions, CrawlProgress, MAX_BODY_BYTES, collect_headers, find_rustls_cause,
-    http_client, limiter, probe_cors, probe_source_map, read_capped_body, tls, wordpress,
+    CrawlError, CrawlOptions, CrawlProgress, MAX_BODY_BYTES, collect_headers, fetch_file,
+    find_rustls_cause, fingerprint, get, http_client, limiter, probe_cors, probe_source_map,
+    read_capped_body, tls, wordpress,
 };
 
 /// Requests each of `urls` once, and repeats the TLS and CORS probes.
 ///
 /// Links, scripts and redirects are not followed, and addresses outside the
-/// scope are skipped. `earlier` tells pages from scripts and source maps.
+/// scope are skipped, except the cloud services that the earlier scan asked.
+/// `earlier` tells pages from scripts, source maps and cloud answers.
 pub async fn revisit(
     target: &ScanTarget,
     options: &CrawlOptions,
@@ -32,17 +34,31 @@ pub async fn revisit(
         .flat_map(|scan| &scan.pages)
         .map(|page| (&page.url, page.kind))
         .collect();
+    // The site's own code named these, so they may be asked again.
+    let cloud: BTreeSet<&Url> = earlier
+        .into_iter()
+        .flat_map(|scan| &scan.cloud)
+        .map(|page| &page.url)
+        .collect();
     let urls: BTreeSet<Url> = urls
         .into_iter()
-        .filter(|url| target.in_scope(url) && !looks_like_action_url(url))
+        .filter(|url| (target.in_scope(url) || cloud.contains(url)) && !looks_like_action_url(url))
         .collect();
 
     let tls = tls::probe_tls(target.base_url(), options.timeout).await;
     let mut pages = Vec::new();
+    let mut cloud_answers = Vec::new();
     let mut failed = 0_usize;
     let mut slow_down = false;
     for url in &urls {
         limiter.acquire().await;
+        if cloud.contains(url) {
+            match fetch_file(&client, url.clone()).await {
+                Some(page) => cloud_answers.push(page),
+                None => failed += 1,
+            }
+            continue;
+        }
         if known.get(url) == Some(&ResourceKind::SourceMap) {
             match probe_source_map(&client, url.clone()).await {
                 Some(page) => pages.push(page),
@@ -50,7 +66,7 @@ pub async fn revisit(
             }
             continue;
         }
-        let page = match client.get(url.clone()).send().await {
+        let page = match get(&client, url).send().await {
             Ok(response) => read_page(url, known.get(url).copied(), response).await,
             Err(error) => Err(error),
         };
@@ -82,7 +98,10 @@ pub async fn revisit(
     }
 
     let mut cors_probed = false;
-    if !slow_down && !pages.is_empty() {
+    if !slow_down
+        && (!pages.is_empty() || !cloud_answers.is_empty())
+        && !urls.iter().all(|url| cloud.contains(url))
+    {
         limiter.acquire().await;
         let (answered, page) = probe_cors(&client, target.base_url().clone()).await;
         cors_probed = answered;
@@ -112,6 +131,7 @@ pub async fn revisit(
     if options.wordpress_lookup && !software.is_empty() {
         wordpress::look_up_latest(&mut software, options.timeout, &options.user_agent).await;
     }
+    software.extend(fingerprint::identify(&pages));
     Ok(ScanSnapshot {
         started_at,
         finished_at: Utc::now(),
@@ -120,6 +140,8 @@ pub async fn revisit(
         cors_probed,
         coverage_warnings,
         software,
+        discovered: Default::default(),
+        cloud: cloud_answers,
     })
 }
 

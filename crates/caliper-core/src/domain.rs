@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use url::{Host, Url};
 
-use crate::{Authorization, Finding, Location, RecordKind, Source};
+use crate::{Authorization, Certificate, Finding, Location, RecordKind, Source};
 
 /// A domain such as `example.com`, in the form used in DNS.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -121,6 +121,57 @@ pub struct ReconSnapshot {
     pub inconclusive: Vec<String>,
     /// What was left out and why, in sentences a client can read.
     pub coverage_warnings: Vec<String>,
+    /// What the domain's web servers answered, when any were asked: its
+    /// MTA-STS policy, and with the user's permission, its subdomains.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub web: Vec<WebAnswer>,
+}
+
+/// One request to a web server of the domain or one of its subdomains.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WebAnswer {
+    pub url: Url,
+    /// 0 if there was no answer, and then `error` says why.
+    pub status: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The `Server` header.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<String>,
+    /// The certificate it presented, valid or not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificate: Option<Certificate>,
+    /// The hosting service whose page for an unclaimed address it showed,
+    /// such as "GitHub Pages".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unclaimed: Option<String>,
+    /// The text, kept only for small files that are public by design, such
+    /// as an MTA-STS policy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+impl WebAnswer {
+    /// An attempt that got no answer.
+    pub fn failed(url: Url, error: impl Into<String>) -> Self {
+        Self {
+            url,
+            status: 0,
+            error: Some(error.into()),
+            title: None,
+            server: None,
+            certificate: None,
+            unclaimed: None,
+            text: None,
+        }
+    }
+
+    /// Whether the server answered at all.
+    pub fn answered(&self) -> bool {
+        self.status != 0
+    }
 }
 
 impl ReconSnapshot {
@@ -132,8 +183,15 @@ impl ReconSnapshot {
     }
 
     pub(crate) fn answered(&self, location: &Location) -> bool {
-        let Location::Dns { name, kind } = location else {
-            return false;
+        let (name, kind) = match location {
+            Location::Dns { name, kind } => (name, kind),
+            Location::Web(url) => {
+                return self
+                    .web
+                    .iter()
+                    .any(|answer| answer.url == *url && answer.answered());
+            }
+            Location::Port { .. } => return false,
         };
         self.lookups.iter().any(|lookup| {
             lookup.name == *name && lookup.kind == *kind && lookup.answer != DnsAnswer::Failed

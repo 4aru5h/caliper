@@ -124,3 +124,10 @@ th:last-child, td:last-child { padding-right: 0; }
   .distribution th { font-size: 10px; padding-right: 4px; overflow-wrap: normal; }
   .scale td { white-space: normal; }
 }
+
+.kev { display: inline-block; font-size: 8.5pt; font-weight: 700; color: #8a1c1c; border: 1px solid currentColor; border-radius: 1mm; padding: 0.2mm 1.5mm; white-space: nowrap; }
+.chain { border-left: 2px solid var(--ink); padding: 0 0 0 4mm; margin: 0 0 5mm; break-inside: avoid; }
+.chain h4 { margin: 0 0 1mm; }
+.chain h4 .severity { margin-left: 1.5mm; font-size: 9pt; }
+.chain p { margin: 0 0 1.5mm; }
+.chain ul { margin: 0; padding-left: 4mm; }

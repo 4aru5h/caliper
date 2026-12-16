@@ -130,6 +130,8 @@ fn key(kind: SoftwareKind, slug: &str) -> String {
         SoftwareKind::WordPress => "core:wordpress".to_owned(),
         SoftwareKind::WordPressPlugin => format!("plugin:{slug}"),
         SoftwareKind::WordPressTheme => format!("theme:{slug}"),
+        // Never in the WordPress data.
+        SoftwareKind::Technology => format!("other:{slug}"),
     }
 }
 
@@ -307,6 +309,7 @@ fn display_name(software: &Software, database: Option<&VulnDatabase>) -> String 
         SoftwareKind::WordPress => "WordPress".to_owned(),
         SoftwareKind::WordPressPlugin => format!("the {name} plugin"),
         SoftwareKind::WordPressTheme => format!("the {name} theme"),
+        SoftwareKind::Technology => name,
     }
 }
 
@@ -323,6 +326,7 @@ fn finding_key(software: &Software) -> String {
         SoftwareKind::WordPress => "core".to_owned(),
         SoftwareKind::WordPressPlugin => format!("plugin-{}", software.slug),
         SoftwareKind::WordPressTheme => format!("theme-{}", software.slug),
+        SoftwareKind::Technology => format!("other-{}", software.slug),
     }
 }
 
@@ -378,47 +382,6 @@ impl Check for VulnerableSoftwareCheck {
                  that of the most severe one.\n\n{}{more}",
                 listed.join("\n\n")
             );
-            // The lowest version that fixes every advisory, if each has a fix.
-            let mut upgrade: Option<String> = None;
-            let mut unfixed = false;
-            for advisory in &advisories {
-                let fix = advisory
-                    .patched
-                    .iter()
-                    .filter(|patched| compare_versions(patched, version).is_gt())
-                    .min_by(|a, b| compare_versions(a, b));
-                match fix {
-                    Some(fix) => {
-                        if upgrade
-                            .as_deref()
-                            .is_none_or(|current| compare_versions(fix, current).is_gt())
-                        {
-                            upgrade = Some(fix.clone());
-                        }
-                    }
-                    None => unfixed = true,
-                }
-            }
-            let latest = software
-                .latest
-                .as_deref()
-                .filter(|latest| compare_versions(latest, version).is_gt());
-            finding.remediation = match (upgrade, unfixed) {
-                (Some(fix), false) => format!(
-                    "Update {name} to {fix} or later{}, from the WordPress dashboard under Updates. Take a backup first.",
-                    latest
-                        .map(|latest| format!(" (the newest is {latest})"))
-                        .unwrap_or_default()
-                ),
-                (Some(fix), true) => format!(
-                    "Update {name} to {fix} or later. Some of these vulnerabilities have no fix, so \
-                     consider removing it or replacing it with an alternative that is maintained."
-                ),
-                (None, _) => format!(
-                    "No fixed version of {name} has been published. Deactivate and remove it, or \
-                     replace it with an alternative that is maintained."
-                ),
-            };
             finding.references = advisories
                 .iter()
                 .take(5)
@@ -485,10 +448,6 @@ impl Check for OutdatedSoftwareCheck {
                 "The site runs {name} {version}, but {latest} is available. Updates often fix \
                  security problems before they are published. {data}"
             );
-            finding.remediation = format!(
-                "Update {name} from the WordPress dashboard under Updates, after taking a backup. \
-                 Consider turning on automatic updates for it."
-            );
             finding.cwe = Some(1104);
             finding.evidence.push(Evidence::automated(
                 software.seen_at.clone(),
@@ -518,15 +477,15 @@ impl Check for WithdrawnSoftwareCheck {
                 let mut finding = Finding::automated(
                     self.id(),
                     Some(&finding_key(software)),
-                    format!("{} was withdrawn from the WordPress directory", capitalized(&name)),
+                    format!(
+                        "{} was withdrawn from the WordPress directory",
+                        capitalized(&name)
+                    ),
                 );
                 finding.description = format!(
                     "The WordPress directory no longer offers {name} ({reason}). Withdrawn plugins \
                      get no updates, and are often withdrawn because of a security problem that \
                      wasn't fixed."
-                );
-                finding.remediation = format!(
-                    "Replace {name} with an alternative that is maintained, then deactivate and delete it."
                 );
                 finding.cwe = Some(1104);
                 let version = software
@@ -599,10 +558,6 @@ impl Check for UserListCheck {
              published content. Their names are usually also their login names, so an attacker \
              needs only to guess the passwords."
             .to_owned();
-        finding.remediation = "Restrict the users endpoint to logged-in users, with a security \
-             plugin or a filter on `rest_endpoints`. Make sure every account has a strong, unique \
-             password and two-factor login."
-            .to_owned();
         finding.cwe = Some(200);
         finding.cvss = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N".parse().ok();
         finding.evidence = evidence;
@@ -638,10 +593,6 @@ impl Check for XmlRpcCheck {
         finding.description = "`xmlrpc.php` accepts requests. Few sites still need it, and it \
              lets an attacker try hundreds of passwords in a single request, which login limits \
              often don't count."
-            .to_owned();
-        finding.remediation = "Turn XML-RPC off unless the site uses the WordPress mobile app or \
-             Jetpack, with a security plugin or by blocking `xmlrpc.php` in the server \
-             configuration."
             .to_owned();
         finding.cwe = Some(307);
         finding.evidence = evidence;
@@ -701,6 +652,8 @@ mod tests {
             cors_probed: false,
             coverage_warnings: Vec::new(),
             software,
+            discovered: Default::default(),
+            cloud: Vec::new(),
         }
     }
 
@@ -739,11 +692,7 @@ mod tests {
         assert_eq!(finding.severity(), Severity::Critical);
         assert!(finding.title.contains("Contact Form 7 plugin 5.3.1"));
         assert!(finding.description.contains("CVE-2020-35489"));
-        assert!(
-            finding.remediation.contains("5.3.2"),
-            "{}",
-            finding.remediation
-        );
+        assert!(finding.remediation.is_empty(), "diagnosis only");
 
         let fixed = check.run(
             &target(),

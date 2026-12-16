@@ -4,7 +4,11 @@
 //! enforcing per-hop redirect scope and action-link checks, page & total-request caps,
 //! depth limits, 429 backoff, and rate limits.
 
+pub mod api;
+pub mod cloud;
+pub mod deep;
 pub mod extract;
+pub mod fingerprint;
 pub mod probes;
 pub mod rate_limit;
 mod revisit;
@@ -15,7 +19,7 @@ pub mod wordpress;
 use std::collections::{HashSet, VecDeque};
 use std::time::Duration;
 
-use caliper_core::{CrawledPage, Header, ResourceKind, ScanSnapshot, ScanTarget};
+use caliper_core::{CrawledPage, Discovered, Header, ResourceKind, ScanSnapshot, ScanTarget};
 use chrono::Utc;
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Response};
@@ -27,7 +31,7 @@ use crate::rate_limit::RateLimiter;
 pub use crate::revisit::revisit;
 use crate::scope::{LinkDecision, classify_crawlable_link, looks_like_action_url, normalize_url};
 
-const DEFAULT_USER_AGENT: &str = "CaliperSecurityAudit/0.2 (+non-destructive-posture-check)";
+const DEFAULT_USER_AGENT: &str = "CaliperSecurityAudit/0.3 (+non-destructive-posture-check)";
 const MAX_REDIRECT_HOPS: usize = 5;
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024; // 2 MiB hard streaming cap per page/script
 const MAX_RETRY_AFTER_SECS: u64 = 15;
@@ -68,6 +72,13 @@ pub struct CrawlOptions {
     /// Whether to ask the WordPress directory (api.wordpress.org) for the
     /// newest versions. Only plugin and theme names are sent to it.
     pub wordpress_lookup: bool,
+    /// Whether to ask each GraphQL endpoint and API description that the
+    /// site's code names, and the cloud storage it refers to, one read-only
+    /// question. See [`api`] and [`cloud`].
+    pub api_checks: bool,
+    /// Whether to also open pages in the installed browser, to see what their
+    /// scripts add. See [`deep`].
+    pub deep: bool,
 }
 
 impl Default for CrawlOptions {
@@ -82,6 +93,8 @@ impl Default for CrawlOptions {
             probe_files: true,
             wordpress: true,
             wordpress_lookup: true,
+            api_checks: true,
+            deep: false,
         }
     }
 }
@@ -142,6 +155,10 @@ struct CoverageTracker {
     failed_scripts: usize,
     skipped_actions: Vec<Url>,
     skipped_action_seen: HashSet<String>,
+    /// `--deep` was asked for, but no browser was found.
+    no_browser: bool,
+    /// Pages the browser couldn't open.
+    render_failures: usize,
 }
 
 impl CoverageTracker {
@@ -209,6 +226,24 @@ impl CoverageTracker {
             out.push(format!(
                 "{} scripts could not be retrieved and were not examined.",
                 self.failed_scripts
+            ));
+        }
+
+        if self.no_browser {
+            out.push(
+                "Pages were not opened in a browser, as none was found (Edge, Chrome or Chromium), so links and forms that only scripts add were not examined."
+                    .to_string(),
+            );
+        }
+        if self.render_failures == 1 {
+            out.push(
+                "One page could not be opened in the browser, so only its HTML was examined."
+                    .to_string(),
+            );
+        } else if self.render_failures > 1 {
+            out.push(format!(
+                "{} pages could not be opened in the browser, so only their HTML was examined.",
+                self.render_failures
             ));
         }
 
@@ -290,6 +325,14 @@ pub async fn crawl(
     let mut total_requests = 0usize;
     let mut rate_limit_hits = 0usize;
     let mut stop_crawl = false;
+    let mut discovered = Discovered::default();
+    let renderer = if options.deep {
+        let renderer = deep::Renderer::find(&options.user_agent);
+        coverage.no_browser = renderer.is_none();
+        renderer
+    } else {
+        None
+    };
 
     while let Some((initial_url, depth)) = queue.pop_front() {
         if stop_crawl {
@@ -498,6 +541,95 @@ pub async fn crawl(
                 });
             }
 
+            // Open the page in the browser too, to see what its scripts add.
+            if let Some(renderer) = &renderer
+                && kind == ResourceKind::Document
+                && (200..300).contains(&status)
+                && discovered.rendered.len() < deep::MAX_RENDERED
+            {
+                if let Some(cb) = on_progress.as_deref_mut() {
+                    cb(CrawlProgress::Step(format!(
+                        "Opening {} in the browser",
+                        display_path_and_query(&current_url)
+                    )));
+                }
+                match renderer.render(&current_url).await {
+                    Ok(dom) => {
+                        let page = pages.last_mut().expect("the page was just added");
+                        let rendered = deep::merge(page, &dom);
+                        discovered.rendered.push(current_url.clone());
+                        let link_base = rendered.base_url.as_ref().unwrap_or(&current_url);
+                        if depth < options.max_depth {
+                            for raw_link in &rendered.links {
+                                match classify_crawlable_link(target, link_base, raw_link) {
+                                    LinkDecision::Crawl(next_url) => {
+                                        if visited.insert(next_url.as_str().to_string()) {
+                                            queue.push_back((next_url, depth + 1));
+                                        }
+                                    }
+                                    LinkDecision::SkippedAction(action_url) => {
+                                        coverage.record_skipped_action(action_url);
+                                    }
+                                    LinkDecision::Ignore => {}
+                                }
+                            }
+                        }
+                        if options.fetch_scripts {
+                            for sub in rendered.subresources {
+                                let mut script_url = sub.url;
+                                normalize_url(&mut script_url);
+                                if sub.kind == ResourceKind::Script
+                                    && target.in_scope(&script_url)
+                                    && discovered_script_seen
+                                        .insert(script_url.as_str().to_string())
+                                {
+                                    discovered_scripts.push(script_url);
+                                }
+                            }
+                        }
+                    }
+                    Err(_) => coverage.render_failures += 1,
+                }
+            }
+
+            // A Next.js build lists every page, including ones nothing links to.
+            if document_count == 1
+                && !stop_crawl
+                && let Some(manifest) = pages.last().and_then(api::next_manifest)
+            {
+                let mut manifest = manifest;
+                normalize_url(&mut manifest);
+                if target.in_scope(&manifest)
+                    && total_requests < max_requests
+                    && visited.insert(manifest.as_str().to_string())
+                {
+                    limiter.acquire().await;
+                    total_requests += 1;
+                    if let Some(mut page) = fetch_file(&client, manifest.clone()).await
+                        && (200..300).contains(&page.status)
+                    {
+                        page.kind = ResourceKind::Script;
+                        for route in api::manifest_pages(&page.body) {
+                            if api::is_static_page(&route)
+                                && depth < options.max_depth
+                                && let LinkDecision::Crawl(next_url) =
+                                    classify_crawlable_link(target, &current_url, &route)
+                                && visited.insert(next_url.as_str().to_string())
+                            {
+                                queue.push_back((next_url, depth + 1));
+                            }
+                            if !discovered.routes.contains(&route) {
+                                discovered.routes.push(route);
+                            }
+                        }
+                        // It is read here, so the scripts step needn't fetch it.
+                        discovered_scripts.retain(|url| *url != manifest);
+                        discovered_script_seen.insert(manifest.as_str().to_string());
+                        pages.push(page);
+                    }
+                }
+            }
+
             // After the entry page succeeds, seed the BFS queue from /robots.txt
             // and /sitemap.xml so SPAs and sites with sparse HTML links still get
             // real multi-page coverage (still strictly capped by `max_pages`).
@@ -649,6 +781,64 @@ pub async fn crawl(
         }
     }
 
+    // What the site's code says about its API and the cloud services it uses.
+    for route in api::routes(target, &pages) {
+        if !discovered.routes.contains(&route) && discovered.routes.len() < api::MAX_ROUTES {
+            discovered.routes.push(route);
+        }
+    }
+    discovered.routes.sort();
+    let services = cloud::services(&pages);
+    discovered.cloud = services
+        .iter()
+        .map(|service| service.address.clone())
+        .collect();
+    let mut cloud_answers = Vec::new();
+    if options.api_checks && !stop_crawl {
+        let endpoints = api::graphql_endpoints(target, &pages);
+        let mut questions: Vec<Url> = endpoints.iter().map(api::introspection_url).collect();
+        questions.extend(api::descriptions(target, &pages));
+        questions.retain(|url| !pages.iter().any(|page| page.url == *url));
+        let probes: Vec<Url> = services
+            .iter()
+            .filter_map(|service| service.probe.clone())
+            .collect();
+        if (!questions.is_empty() || !probes.is_empty())
+            && let Some(cb) = on_progress.as_deref_mut()
+        {
+            cb(CrawlProgress::Step(
+                "Asking the API and the cloud services that the site's code names".to_owned(),
+            ));
+        }
+        discovered.graphql = endpoints;
+        for url in questions {
+            if !target.in_scope(&url) {
+                continue;
+            }
+            if total_requests >= max_requests {
+                coverage.request_limit_hit = true;
+                break;
+            }
+            limiter.acquire().await;
+            total_requests += 1;
+            if let Some(page) = fetch_file(&client, url).await {
+                pages.push(page);
+            }
+        }
+        // Outside the scope, but named by the site's own code. See `cloud`.
+        for url in probes {
+            if total_requests >= max_requests {
+                coverage.request_limit_hit = true;
+                break;
+            }
+            limiter.acquire().await;
+            total_requests += 1;
+            if let Some(page) = fetch_file(&client, url).await {
+                cloud_answers.push(page);
+            }
+        }
+    }
+
     let mut software = if options.wordpress {
         wordpress::identify(target, &pages)
     } else {
@@ -662,6 +852,8 @@ pub async fn crawl(
         }
         wordpress::look_up_latest(&mut software, options.timeout, &options.user_agent).await;
     }
+    // After the lookup, which is only for WordPress software.
+    software.extend(fingerprint::identify(&pages));
 
     let coverage_warnings = coverage.into_warnings();
     if let Some(cb) = on_progress {
@@ -680,6 +872,8 @@ pub async fn crawl(
         cors_probed,
         coverage_warnings,
         software,
+        discovered,
+        cloud: cloud_answers,
     })
 }
 
@@ -824,7 +1018,7 @@ fn extract_sitemap_locs(xml: &str) -> Vec<String> {
 ///
 /// `None` if there was no answer.
 async fn fetch_file(client: &Client, url: Url) -> Option<CrawledPage> {
-    let response = client.get(url.clone()).send().await.ok()?;
+    let response = get(client, &url).send().await.ok()?;
     let status = response.status().as_u16();
     let headers = collect_headers(response.headers());
     let body = if (200..300).contains(&status) {
@@ -905,6 +1099,19 @@ async fn probe_cors(client: &Client, url: Url) -> (bool, Option<CrawledPage>) {
         subresources: Vec::new(),
     });
     (status.is_success(), page)
+}
+
+/// A `GET` of `url`. A GraphQL question also says that it isn't a form
+/// submitted by a browser, which servers such as Apollo otherwise refuse.
+fn get(client: &Client, url: &Url) -> reqwest::RequestBuilder {
+    let request = client.get(url.clone());
+    if api::is_introspection(url) {
+        request
+            .header("Accept", "application/json")
+            .header("apollo-require-preflight", "true")
+    } else {
+        request
+    }
 }
 
 fn http_client(options: &CrawlOptions) -> Result<Client, reqwest::Error> {
@@ -1310,6 +1517,126 @@ mod tests {
                 .any(|w| w.contains("page limit of 3")),
             "{:?}",
             snap.coverage_warnings
+        );
+    }
+
+    fn respond(content_type: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    #[tokio::test]
+    async fn asks_graphql_and_reads_next_js_manifests() {
+        let asked = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = asked.clone();
+        let (base, _) = spawn_mock_server(move |_, path| {
+            log.lock().unwrap().push(path.to_owned());
+            match path {
+                "/" => respond(
+                    "text/html",
+                    r#"<script id="__NEXT_DATA__">{"buildId":"b1"}</script><script src="/app.js"></script>"#,
+                ),
+                "/_next/static/b1/_buildManifest.js" => respond(
+                    "text/javascript",
+                    r#"self.__BUILD_MANIFEST={"/":[],"/hidden-page":[],"/blog/[slug]":[]}"#,
+                ),
+                "/hidden-page" => respond("text/html", "<p>not linked anywhere</p>"),
+                "/app.js" => respond(
+                    "text/javascript",
+                    r#"fetch("/api/orders");const u="/graphql";"#,
+                ),
+                p if p.starts_with("/graphql?query=") => respond(
+                    "application/json",
+                    r#"{"data":{"__schema":{"queryType":{"name":"Query"}}}}"#,
+                ),
+                _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".into(),
+            }
+        })
+        .await;
+        let target = target_for(base, 10);
+        let options = CrawlOptions {
+            probe_files: false,
+            wordpress: false,
+            wordpress_lookup: false,
+            ..CrawlOptions::default()
+        };
+        let snap = crawl(&target, &options, None).await.unwrap();
+        let paths = asked.lock().unwrap().clone();
+        assert!(paths.iter().any(|path| path == "/hidden-page"), "{paths:?}");
+        assert!(paths.iter().any(|path| path.starts_with("/graphql?query=")));
+        let endpoints: Vec<_> = snap.discovered.graphql.iter().map(Url::path).collect();
+        assert_eq!(endpoints, ["/graphql"]);
+        for route in ["/api/orders", "/blog/[slug]", "/hidden-page"] {
+            assert!(snap.discovered.routes.iter().any(|r| r == route), "{route}");
+        }
+        assert!(snap.pages.iter().any(|page| {
+            page.url.path() == "/_next/static/b1/_buildManifest.js"
+                && page.kind == ResourceKind::Script
+        }));
+        assert!(snap.pages.iter().any(|page| page.body.contains("__schema")));
+        assert!(snap.cloud.is_empty() && snap.discovered.cloud.is_empty());
+
+        // Without API checks, nothing beyond the pages is asked.
+        asked.lock().unwrap().clear();
+        let quiet = CrawlOptions {
+            api_checks: false,
+            ..options
+        };
+        crawl(&target, &quiet, None).await.unwrap();
+        let paths = asked.lock().unwrap().clone();
+        assert!(
+            !paths.iter().any(|path| path.contains("query=")),
+            "{paths:?}"
+        );
+    }
+
+    /// The cloud storage named here is never contacted: API checks are off,
+    /// so the test stays offline.
+    #[tokio::test]
+    async fn cloud_storage_is_only_listed_when_api_checks_are_off() {
+        let (base, _) = spawn_mock_server(|_, path| match path {
+            "/" => respond(
+                "text/html",
+                r#"<img src="https://shop-files.s3.amazonaws.com/logo.png">"#,
+            ),
+            _ => "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".into(),
+        })
+        .await;
+        let options = CrawlOptions {
+            api_checks: false,
+            probe_files: false,
+            wordpress_lookup: false,
+            ..CrawlOptions::default()
+        };
+        let snap = crawl(&target_for(base, 2), &options, None).await.unwrap();
+        assert!(snap.cloud.is_empty());
+        let listed: Vec<_> = snap.discovered.cloud.iter().map(Url::as_str).collect();
+        assert_eq!(listed, ["https://shop-files.s3.amazonaws.com/"]);
+    }
+
+    #[tokio::test]
+    async fn deep_mode_without_a_browser_falls_back_with_a_warning() {
+        let missing = std::env::temp_dir().join("caliper-no-such-browser.exe");
+        let renderer = deep::Renderer::with_browser(&missing, "test");
+        let url = Url::parse("http://127.0.0.1:9/").unwrap();
+        assert!(renderer.render(&url).await.is_err());
+        let tracker = CoverageTracker {
+            no_browser: true,
+            render_failures: 2,
+            ..CoverageTracker::default()
+        };
+        let warnings = tracker.into_warnings();
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.contains("not opened in a browser"))
+        );
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.contains("2 pages could not be opened"))
         );
     }
 }

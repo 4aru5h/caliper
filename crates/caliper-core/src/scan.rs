@@ -36,6 +36,40 @@ pub struct ScanSnapshot {
     /// Software recognized on the site, such as WordPress and its plugins.
     #[serde(default)]
     pub software: Vec<Software>,
+    /// What the site's own pages and scripts refer to: API addresses,
+    /// GraphQL endpoints and cloud services.
+    #[serde(default, skip_serializing_if = "Discovered::is_empty")]
+    pub discovered: Discovered,
+    /// Answers from cloud storage and databases that the site's own pages or
+    /// scripts refer to. They are kept apart from `pages`, as they come from
+    /// other companies' servers, so only the cloud checks read them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cloud: Vec<CrawledPage>,
+}
+
+/// Addresses that a crawl found in the site's code but didn't crawl.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Discovered {
+    /// Same-site API paths, such as `/api/orders`, and the pages that a
+    /// Next.js build lists. Only listed, never requested for this.
+    pub routes: Vec<String>,
+    /// Same-site GraphQL endpoints. Each was asked one read-only question.
+    pub graphql: Vec<Url>,
+    /// Cloud storage and databases that the code refers to.
+    pub cloud: Vec<Url>,
+    /// Pages that were opened in a browser, so that what their scripts add
+    /// was seen too.
+    pub rendered: Vec<Url>,
+}
+
+impl Discovered {
+    pub fn is_empty(&self) -> bool {
+        self.routes.is_empty()
+            && self.graphql.is_empty()
+            && self.cloud.is_empty()
+            && self.rendered.is_empty()
+    }
 }
 
 /// What a piece of software is to the site.
@@ -46,6 +80,9 @@ pub enum SoftwareKind {
     WordPress,
     WordPressPlugin,
     WordPressTheme,
+    /// A web server, language, framework, application or network service,
+    /// such as nginx, PHP, Next.js or Grafana.
+    Technology,
 }
 
 impl SoftwareKind {
@@ -54,6 +91,7 @@ impl SoftwareKind {
             Self::WordPress => "WordPress",
             Self::WordPressPlugin => "WordPress plugin",
             Self::WordPressTheme => "WordPress theme",
+            Self::Technology => "software",
         }
     }
 }
@@ -117,6 +155,7 @@ impl ScanSnapshot {
     pub(crate) fn answered(&self, url: &Url) -> bool {
         self.pages
             .iter()
+            .chain(&self.cloud)
             .any(|page| page.url == *url && matches!(page.status, 200..=399 | 404 | 410))
     }
 

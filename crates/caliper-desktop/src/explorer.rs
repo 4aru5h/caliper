@@ -29,6 +29,13 @@ fn software_note(software: &Software) -> (String, egui::Color32) {
     if let Some(reason) = &software.withdrawn {
         return (format!("Withdrawn: {reason}"), theme::BAD);
     }
+    if software.kind == SoftwareKind::Technology {
+        let note = match software.version {
+            Some(_) => "Version checked against well-known vulnerabilities",
+            None => "Version not revealed",
+        };
+        return (note.to_owned(), theme::MUTED);
+    }
     match (&software.version, &software.latest) {
         (Some(version), Some(latest))
             if caliper_auditor::wordpress::compare_versions(latest, version).is_gt() =>
@@ -199,6 +206,7 @@ impl App {
                             SoftwareKind::WordPress => "WordPress",
                             SoftwareKind::WordPressPlugin => "Plugin",
                             SoftwareKind::WordPressTheme => "Theme",
+                            SoftwareKind::Technology => "Software",
                         };
                         ui.horizontal(|ui| {
                             theme::tag(ui, kind, theme::MUTED);

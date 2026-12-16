@@ -73,9 +73,6 @@ impl Check for SubresourceCheck {
             f.description = "HTTPS pages reference subresources over plaintext `http://`. Active \
                 mixed content (scripts/stylesheets) can be tampered with in transit to take over the page."
                 .into();
-            f.remediation = "Serve all scripts, stylesheets, images, and frames over `https://` \
-                and add `upgrade-insecure-requests` to your Content-Security-Policy."
-                .into();
             f.cwe = Some(319);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N");
             f.evidence = mixed_content;
@@ -92,10 +89,6 @@ impl Check for SubresourceCheck {
                 without a cryptographic `integrity` hash. If the upstream CDN or vendor is compromised, \
                 malicious code will execute in the application's origin."
                 .into();
-            f.remediation =
-                "Pin third-party assets to versioned URLs with `integrity=\"sha384-...\"` \
-                and `crossorigin=\"anonymous\"`, or self-host the assets."
-                    .into();
             f.cwe = Some(353);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N");
             f.evidence = missing_sri;
@@ -168,6 +161,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         let findings = SubresourceCheck.run(&target, &snap);

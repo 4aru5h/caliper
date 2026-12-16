@@ -120,42 +120,6 @@ impl Kind {
         }
     }
 
-    fn remediation(self) -> &'static str {
-        match self {
-            Self::Environment
-            | Self::WordPressConfig
-            | Self::CloudCredentials
-            | Self::DeployConfig => {
-                "Delete the file from the web folder, or block it in the server configuration. Then treat every password and key in it as stolen: change them all, starting with the database password, and check the logs for their use."
-            }
-            Self::Git | Self::Subversion => {
-                "Block access to the folder in the server configuration, or deploy without it. Then change any password or key that was ever committed, as the history may already have been downloaded."
-            }
-            Self::Backup => {
-                "Delete the file from the web folder and keep backups outside it. If it held customers' data, take advice on whether the exposure must be reported, and change the passwords it contained."
-            }
-            Self::PasswordFile => {
-                "Move the file outside the web folder, block access to it, and change the passwords it protects."
-            }
-            Self::PhpInfo => "Delete the page. It is only meant for testing.",
-            Self::ServerStatus => {
-                "Allow `server-status` only from the server itself, with `Require local`, or turn off `mod_status`."
-            }
-            Self::SpringActuator => {
-                "Expose only the `health` endpoint publicly (`management.endpoints.web.exposure.include=health`), and protect the rest with a login."
-            }
-            Self::DsStore => {
-                "Delete `.DS_Store` files from the web folder and block them in the server configuration."
-            }
-            Self::DebugLog => {
-                "Set `WP_DEBUG_LOG` to false or to a path outside the web folder, and delete the file."
-            }
-            Self::Listing => {
-                "Turn off folder listings: `Options -Indexes` in Apache, or `autoindex off;` in Nginx."
-            }
-        }
-    }
-
     fn cwe(self) -> u32 {
         match self {
             Self::Listing => 548,
@@ -201,7 +165,6 @@ impl Check for ExposedFileCheck {
             }
             let mut finding = Finding::automated(self.id(), Some(kind.key()), kind.title());
             finding.description = kind.description().to_owned();
-            finding.remediation = kind.remediation().to_owned();
             finding.cwe = Some(kind.cwe());
             finding.cvss = vector(match kind {
                 _ if credentials => LEAKS_CREDENTIALS,
@@ -545,6 +508,8 @@ mod tests {
             cors_probed: false,
             coverage_warnings: Vec::new(),
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
         ExposedFileCheck.run(&target(), &scan)
     }

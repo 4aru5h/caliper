@@ -96,6 +96,11 @@ pub struct Finding {
     pub presence: Presence,
     /// When it was last added or, if it is gone, when it was found to be gone.
     pub since: DateTime<Utc>,
+    /// The CVEs behind it that CISA lists as exploited in real attacks, from
+    /// its Known Exploited Vulnerabilities catalog. Worked out at each scan,
+    /// so an edit by the auditor never hides it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub known_exploited: Vec<String>,
 }
 
 impl Finding {
@@ -135,7 +140,30 @@ impl Finding {
             edited: false,
             presence: Presence::Found,
             since: Utc::now(),
+            known_exploited: Vec::new(),
         }
+    }
+
+    /// The CVE numbers it mentions, such as CVE-2021-41773, in the order
+    /// first seen. Read from its title, description and references.
+    pub fn cves(&self) -> Vec<String> {
+        let mut found: Vec<String> = Vec::new();
+        let texts = [self.title.as_str(), self.description.as_str()]
+            .into_iter()
+            .chain(self.references.iter().map(String::as_str));
+        for text in texts {
+            for cve in cve_numbers(text) {
+                if !found.contains(&cve) {
+                    found.push(cve);
+                }
+            }
+        }
+        found
+    }
+
+    /// Whether CISA lists one of its CVEs as exploited in real attacks.
+    pub fn is_known_exploited(&self) -> bool {
+        !self.known_exploited.is_empty()
     }
 
     pub fn score(&self) -> Score {
@@ -177,6 +205,35 @@ impl Finding {
     }
 }
 
+/// Finds `CVE-YYYY-NNNN` numbers in text, in upper case. The number part has
+/// four to seven digits, as the CVE program allows.
+fn cve_numbers(text: &str) -> Vec<String> {
+    let bytes = text.as_bytes();
+    let mut found = Vec::new();
+    let mut index = 0;
+    while index + 13 <= bytes.len() {
+        let rest = &bytes[index..];
+        let starts = rest[..4].eq_ignore_ascii_case(b"cve-")
+            // Not part of a longer word, such as `XCVE-`.
+            && (index == 0 || !bytes[index - 1].is_ascii_alphanumeric())
+            && rest[4..8].iter().all(u8::is_ascii_digit)
+            && rest[8] == b'-';
+        if starts {
+            let digits = rest[9..].iter().take_while(|b| b.is_ascii_digit()).count();
+            let after = rest.get(9 + digits);
+            if (4..=7).contains(&digits) && !after.is_some_and(u8::is_ascii_alphanumeric) {
+                let year = String::from_utf8_lossy(&rest[4..8]);
+                let number = String::from_utf8_lossy(&rest[9..9 + digits]);
+                found.push(format!("CVE-{year}-{number}"));
+                index += 9 + digits;
+                continue;
+            }
+        }
+        index += 1;
+    }
+    found
+}
+
 /// Shortens a credential to something recognizable but unusable.
 ///
 /// Shows the first four characters, or none if that would reveal a large
@@ -187,4 +244,24 @@ pub fn mask_secret(secret: &str) -> String {
     }
     let visible: String = secret.chars().take(4).collect();
     format!("{visible}...[redacted]")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_cve_numbers_in_any_text() {
+        let mut finding = Finding::automated("x", None, "jQuery 1.8 (cve-2020-11022)");
+        finding.description = "See CVE-2020-11023, CVE-2020-11022 and XCVE-2019-0001. \
+                               Not CVE-20-1, CVE-2021-123 or CVE-2021-12345678. Ünïcode cvé."
+            .into();
+        finding.references = vec!["https://nvd.nist.gov/vuln/detail/CVE-2019-11358".into()];
+        assert_eq!(
+            finding.cves(),
+            ["CVE-2020-11022", "CVE-2020-11023", "CVE-2019-11358"]
+        );
+        assert!(cve_numbers("ends with CVE-2024-6387").contains(&"CVE-2024-6387".to_owned()));
+        assert!(cve_numbers("c\u{e9}ve-2024-6387 \u{2014}").is_empty());
+    }
 }

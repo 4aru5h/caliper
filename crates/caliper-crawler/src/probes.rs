@@ -34,6 +34,13 @@ pub const PROBES: &[(&str, When)] = &[
     ("info.php", When::Always),
     ("server-status", When::Always),
     ("actuator/env", When::Always),
+    // API descriptions, judged by their contents.
+    ("swagger.json", When::Always),
+    ("openapi.json", When::Always),
+    ("api-docs", When::Always),
+    ("v2/api-docs", When::Always),
+    ("v3/api-docs", When::Always),
+    ("swagger/v1/swagger.json", When::Always),
     ("wp-config.php.bak", When::WordPress),
     ("wp-config.php~", When::WordPress),
     ("wp-config.php.save", When::WordPress),
@@ -73,7 +80,8 @@ mod tests {
         let plain = addresses(&site, None);
         assert!(plain.iter().any(|url| url.path() == "/.env"));
         assert!(!plain.iter().any(|url| url.path().contains("wp-")));
-        assert!(plain.len() <= 20, "the list stays short");
+        assert!(plain.len() <= 25, "the list stays short");
+        assert!(plain.iter().any(|url| url.path() == "/v3/api-docs"));
 
         let blog = Url::parse("https://example.com/blog/").unwrap();
         let wordpress = addresses(&site, Some(&blog));
@@ -82,6 +90,6 @@ mod tests {
                 .iter()
                 .any(|url| url.path() == "/blog/wp-config.php.bak")
         );
-        assert!(wordpress.len() <= 30);
+        assert!(wordpress.len() <= 35);
     }
 }

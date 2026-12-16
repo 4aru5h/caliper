@@ -15,10 +15,23 @@ pub enum RecordKind {
     Ns,
     Caa,
     Ds,
+    /// An IPv4 address. Asked only for lookalike domains and for where
+    /// subdomains point.
+    A,
+    /// An alias to another name.
+    Cname,
 }
 
 impl RecordKind {
-    const ALL: [Self; 5] = [Self::Txt, Self::Mx, Self::Ns, Self::Caa, Self::Ds];
+    const ALL: [Self; 7] = [
+        Self::Txt,
+        Self::Mx,
+        Self::Ns,
+        Self::Caa,
+        Self::Ds,
+        Self::A,
+        Self::Cname,
+    ];
 
     fn name(self) -> &'static str {
         match self {
@@ -27,6 +40,8 @@ impl RecordKind {
             Self::Ns => "NS",
             Self::Caa => "CAA",
             Self::Ds => "DS",
+            Self::A => "A",
+            Self::Cname => "CNAME",
         }
     }
 }

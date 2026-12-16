@@ -32,6 +32,8 @@ fn project(headers: &[(&str, &str)], check: &str, key: Option<&str>) -> Assessme
         cors_probed: true,
         coverage_warnings: vec![],
         software: Vec::new(),
+        discovered: Default::default(),
+        cloud: Vec::new(),
     };
     let mut project = AssessmentProject::empty("Review", "Client");
     project.record_scan(target, scan, vec![Finding::automated(check, key, "Title")]);

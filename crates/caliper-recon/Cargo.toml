@@ -11,7 +11,9 @@ workspace = true
 
 [dependencies]
 caliper-core.workspace = true
+caliper-crawler.workspace = true
 chrono.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hickory-resolver = { version = "0.26.4", default-features = false, features = ["system-config", "tokio"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
 serde.workspace = true

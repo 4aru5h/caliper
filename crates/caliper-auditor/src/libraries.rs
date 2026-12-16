@@ -323,16 +323,8 @@ impl VulnerableLibraryCheck {
 
         // Versions share most advisories, so list each one once.
         let mut advisories: Vec<&Advisory> = Vec::new();
-        let mut unfixed = false;
-        let mut upgrade_to: Option<&Version> = None;
         for version in &found.versions {
             for advisory in affecting(library, version) {
-                let ranges = advisory.ranges.iter();
-                let matching = ranges.filter(|range| range.contains(version));
-                match matching.filter_map(|range| range.fixed.as_ref()).min() {
-                    Some(fixed) => upgrade_to = upgrade_to.max(Some(fixed)),
-                    None => unfixed = true,
-                }
                 if !advisories.iter().any(|listed| listed.id == advisory.id) {
                     advisories.push(advisory);
                 }
@@ -369,20 +361,6 @@ impl VulnerableLibraryCheck {
              depends on how the site uses the library. The score is that of the most severe one.\n\n{}{more}",
             listed.join("\n\n")
         );
-        finding.remediation = match (upgrade_to, unfixed) {
-            (Some(version), false) => format!(
-                "Upgrade to {name} {version} or later, which fixes all of them. Check the release notes \
-                 first, as a new major version can change how the library works."
-            ),
-            (Some(version), true) => format!(
-                "Upgrade to {name} {version} or later. Some of these vulnerabilities have no fixed \
-                 version, so check whether they affect the site and consider replacing the library."
-            ),
-            (None, _) => format!(
-                "No fixed version of {name} has been published. Check whether the vulnerabilities affect \
-                 the site, and plan to replace the library."
-            ),
-        };
         finding.references = advisories
             .iter()
             .take(5)
@@ -594,6 +572,8 @@ mod tests {
                     cors_probed: true,
                     coverage_warnings: Vec::new(),
                     software: Vec::new(),
+                    discovered: Default::default(),
+                    cloud: Vec::new(),
                 },
             )
         };
@@ -611,7 +591,7 @@ mod tests {
             "jQuery 1.12.4 and 3.4.1 has known vulnerabilities"
         );
         assert!(finding.description.contains("CVE-2020-11022"));
-        assert!(finding.remediation.contains("3.5.0"));
+        assert!(finding.remediation.is_empty(), "diagnosis only");
         assert_eq!(finding.evidence.len(), 3);
         assert!(finding.cvss.is_some());
     }

@@ -29,7 +29,7 @@ impl App {
         ui.columns(3, |columns| {
             let steps = [
                 ("1. Scan", "Check a website, a domain's email protection, or an office network. Caliper only sends ordinary requests and never tries to break in."),
-                ("2. Review", "Each finding is explained in plain language, with its score, where it was seen and the settings that fix it. Confirm what is real and dismiss false alarms."),
+                ("2. Review", "Each finding is explained in plain language, with its score, what it means for the business and where it was seen. Confirm what is real and dismiss false alarms."),
                 ("3. Report", "Export a report for the client as a PDF, a technical one for developers, or a one-page monthly summary for the owner."),
             ];
             for (column, (title, text)) in columns.iter_mut().zip(steps) {
@@ -163,6 +163,40 @@ impl App {
             });
         });
         ui.add_space(10.0);
+
+        let chains = project.chains();
+        if !chains.is_empty() {
+            theme::section(
+                ui,
+                "Attack chains",
+                "Findings that are more dangerous together than apart. Each one goes away when any of its findings is fixed or dismissed.",
+            );
+            for chain in &chains {
+                let severity = chain.severity(&project.findings);
+                theme::card(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(&chain.name).size(16.0).strong());
+                        theme::badge(
+                            ui,
+                            theme::severity_name(severity),
+                            theme::severity_color(severity),
+                        );
+                    });
+                    theme::prose(ui, &chain.impact, theme::TEXT);
+                    ui.horizontal_wrapped(|ui| {
+                        for member in chain.members(&project.findings) {
+                            let name = crate::findings::title(member, self.remembered.nerd);
+                            if ui.link(name).clicked() {
+                                self.findings.selected = Some(member.id.clone());
+                                self.tab = Tab::Findings;
+                            }
+                        }
+                    });
+                });
+                ui.add_space(6.0);
+            }
+            ui.add_space(4.0);
+        }
 
         theme::section(ui, "What was checked", "");
         egui::Grid::new("assets")

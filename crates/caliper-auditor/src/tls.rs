@@ -34,9 +34,6 @@ impl Check for TlsPostureCheck {
                  known cryptographic downgrade and padding-oracle attacks.",
                 tls.protocol
             );
-            f.remediation = "Disable TLS 1.0 and TLS 1.1 on the load balancer or web server and \
-                require TLS 1.2+ (preferring TLS 1.3)."
-                .into();
             f.cwe = Some(327);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N");
             f.evidence = vec![Evidence::automated(
@@ -52,9 +49,6 @@ impl Check for TlsPostureCheck {
                 Finding::automated(self.id(), Some("cert-expired"), "TLS Certificate Expired");
             f.description = "The target's leaf TLS certificate is expired, causing browser \
                 security warnings and preventing clients from verifying server identity."
-                .into();
-            f.remediation = "Renew and deploy a valid TLS certificate immediately and configure \
-                automated renewal (e.g. ACME / Let's Encrypt)."
                 .into();
             f.cwe = Some(298);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N");
@@ -77,9 +71,6 @@ impl Check for TlsPostureCheck {
                 "The target's leaf TLS certificate will expire within 14 days, risking \
                 service disruption and browser security warnings if automated renewal fails."
                     .into();
-            f.remediation = "Verify automated certificate renewal or renew the certificate ahead \
-                of its expiration date."
-                .into();
             f.cwe = Some(298);
             f.cvss = None;
             f.evidence = vec![Evidence::automated(
@@ -128,6 +119,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
         assert!(TlsPostureCheck.run(&t, &snap).is_empty());
     }
@@ -143,6 +136,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
         assert!(TlsPostureCheck.run(&t, &snap).is_empty());
     }
@@ -164,6 +159,8 @@ mod tests {
                 chain: Vec::new(),
             }),
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
         let findings = TlsPostureCheck.run(&t, &snap);
         assert_eq!(findings.len(), 1);

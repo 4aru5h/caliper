@@ -4,6 +4,7 @@
 
 pub mod audit;
 pub mod jobs;
+pub mod kev_data;
 pub mod manual;
 pub mod report;
 pub mod scan;

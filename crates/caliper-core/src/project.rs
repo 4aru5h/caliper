@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use tempfile::NamedTempFile;
 use thiserror::Error;
 
+use crate::chains::{self, AttackChain};
 use crate::{
     Authorization, Domain, DomainName, Finding, Location, Month, MonthlyNotes, Network,
     NetworkRange, NetworkSnapshot, Presence, ReconSnapshot, ScanSnapshot, ScanTarget,
@@ -22,7 +23,9 @@ use crate::{
 /// - Format 1 held a single website, and didn't record when findings changed.
 /// - Format 2 held only websites. A build that writes it would drop what
 ///   format 3 added.
-pub const SCHEMA_VERSION: u32 = 3;
+/// - Format 3 had no attack chains, CISA KEV tags, cloud answers, or A and
+///   CNAME records. A build that reads it would fail on the new record kinds.
+pub const SCHEMA_VERSION: u32 = 4;
 
 #[derive(Debug, Error)]
 pub enum ProjectError {
@@ -61,6 +64,8 @@ pub struct Website {
 
 /// What a scan looked at, and what it saw there.
 #[derive(Debug, Clone)]
+// Built once per scan and moved a few times, so its size doesn't matter.
+#[allow(clippy::large_enum_variant)]
 pub enum AssetScan {
     Website(ScanTarget, ScanSnapshot),
     Domain {
@@ -231,6 +236,10 @@ pub struct AssessmentProject {
     /// Notes for the monthly owner report.
     #[serde(default)]
     pub months: BTreeMap<Month, MonthlyNotes>,
+    /// The attack chains that the findings made when the file was saved.
+    /// Use [`chains`](Self::chains) for the current ones.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attack_chains: Vec<AttackChain>,
 }
 
 impl AssessmentProject {
@@ -259,6 +268,7 @@ impl AssessmentProject {
             findings: Vec::new(),
             report: ReportSettings::default(),
             months: BTreeMap::new(),
+            attack_chains: Vec::new(),
         }
     }
 
@@ -319,6 +329,7 @@ impl AssessmentProject {
             self.findings.extend(reported);
         }
         self.store(scan, usable.then_some(at));
+        self.attack_chains = self.chains();
     }
 
     /// Updates the known findings of one asset from a scan that looked only
@@ -357,6 +368,7 @@ impl AssessmentProject {
             self.findings.push(old);
         }
         self.reauthorize(scan);
+        self.attack_chains = self.chains();
     }
 
     fn store(&mut self, scan: AssetScan, usable_at: Option<DateTime<Utc>>) {
@@ -490,21 +502,40 @@ impl AssessmentProject {
             .push_mut(Finding::manual(highest + 1, title.into()))
     }
 
+    /// The attack chains that the open findings make now.
+    pub fn chains(&self) -> Vec<AttackChain> {
+        chains::correlate(&self.findings)
+    }
+
+    /// Writes the project, with its attack chains worked out again.
     pub fn to_json(&self) -> Result<String, ProjectError> {
-        Ok(serde_json::to_string_pretty(self)?)
+        let chains = self.chains();
+        if chains == self.attack_chains {
+            return Ok(serde_json::to_string_pretty(self)?);
+        }
+        let current = Self {
+            attack_chains: chains,
+            ..self.clone()
+        };
+        Ok(serde_json::to_string_pretty(&current)?)
     }
 
     pub fn from_json(json: &str) -> Result<Self, ProjectError> {
         // Read first, so a newer file gets a clear error instead of a
         // complaint about whichever field changed.
         match format_version(json.as_bytes())? {
-            1 => Ok(serde_json::from_value(upgrade(serde_json::from_str(
-                json,
-            )?))?),
-            // Format 2 is format 3 without domains, networks and months.
-            2 | SCHEMA_VERSION => {
+            1 => {
+                let mut project: Self =
+                    serde_json::from_value(upgrade(serde_json::from_str(json)?))?;
+                project.attack_chains = project.chains();
+                Ok(project)
+            }
+            // Format 2 is format 3 without domains, networks and months, and
+            // format 3 is format 4 without what [`SCHEMA_VERSION`] lists.
+            2 | 3 | SCHEMA_VERSION => {
                 let mut project: Self = serde_json::from_str(json)?;
                 project.schema_version = SCHEMA_VERSION;
+                project.attack_chains = project.chains();
                 Ok(project)
             }
             found => Err(ProjectError::UnsupportedVersion { found }),
@@ -666,6 +697,9 @@ fn refresh(old: &mut Finding, new: Finding) {
     let mut evidence = new.evidence.clone();
     evidence.extend(manual_evidence);
 
+    // Whether CISA lists it as exploited is a fact about the world, not
+    // wording, so it is updated even when the auditor edited the finding.
+    let known_exploited = new.known_exploited.clone();
     // One that was merely not checked had never gone away.
     let since = if old.presence == Presence::Gone {
         new.since
@@ -681,4 +715,5 @@ fn refresh(old: &mut Finding, new: Finding) {
     old.presence = Presence::Found;
     old.since = since;
     old.evidence = evidence;
+    old.known_exploited = known_exploited;
 }

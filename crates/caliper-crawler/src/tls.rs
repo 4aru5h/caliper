@@ -75,3 +75,80 @@ pub fn read_certificate(der: &[u8]) -> Option<Certificate> {
         expires_at: DateTime::from_timestamp(expires, 0)?,
     })
 }
+
+/// Reads the certificate that `host` presents, whether or not it is valid,
+/// so that an expired or untrusted one can be described. Only a handshake
+/// is made: nothing is sent over the connection.
+pub async fn peek_certificate(
+    host: &str,
+    port: u16,
+    patience: Duration,
+) -> Result<Certificate, String> {
+    let name = ServerName::try_from(host.to_owned()).map_err(|_| "not a host name".to_owned())?;
+    let connector = TlsConnector::from(ANY_CERTIFICATE.clone());
+    let tcp = timeout(patience, TcpStream::connect((host, port)))
+        .await
+        .map_err(|_| "no answer".to_owned())?
+        .map_err(|error| error.to_string())?;
+    let stream = timeout(patience, connector.connect(name, tcp))
+        .await
+        .map_err(|_| "no answer to the handshake".to_owned())?
+        .map_err(|error| error.to_string())?;
+    let (_, connection) = stream.get_ref();
+    connection
+        .peer_certificates()
+        .and_then(|chain| read_certificate(chain.first()?.as_ref()))
+        .ok_or_else(|| "no readable certificate".to_owned())
+}
+
+static ANY_CERTIFICATE: std::sync::LazyLock<Arc<ClientConfig>> = std::sync::LazyLock::new(|| {
+    let builder = ClientConfig::builder();
+    let provider = builder.crypto_provider().clone();
+    let config = builder
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(AnyCertificate(provider)))
+        .with_no_client_auth();
+    Arc::new(config)
+});
+
+/// Accepts every certificate, so that it can be read. Signatures are still
+/// checked, and nothing secret is ever sent over these connections.
+#[derive(Debug)]
+struct AnyCertificate(Arc<rustls::crypto::CryptoProvider>);
+
+impl rustls::client::danger::ServerCertVerifier for AnyCertificate {
+    fn verify_server_cert(
+        &self,
+        _: &rustls::pki_types::CertificateDer<'_>,
+        _: &[rustls::pki_types::CertificateDer<'_>],
+        _: &ServerName<'_>,
+        _: &[u8],
+        _: rustls::pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        certificate: &rustls::pki_types::CertificateDer<'_>,
+        signature: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        let algorithms = &self.0.signature_verification_algorithms;
+        rustls::crypto::verify_tls12_signature(message, certificate, signature, algorithms)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        certificate: &rustls::pki_types::CertificateDer<'_>,
+        signature: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        let algorithms = &self.0.signature_verification_algorithms;
+        rustls::crypto::verify_tls13_signature(message, certificate, signature, algorithms)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}

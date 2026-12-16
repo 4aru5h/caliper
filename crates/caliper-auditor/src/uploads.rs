@@ -61,13 +61,6 @@ impl Check for FileUploadCheck {
              wrong file ending, or in a public folder, may run it. Caliper doesn't upload \
              anything, so it can't tell whether these forms are safe."
             .to_owned();
-        finding.remediation = "With permission, test each form by hand: try a file whose content \
-             doesn't match its ending, such as a text file named `test.php`, `test.phtml` or \
-             `test.svg`, and see whether it is accepted and where it can be opened afterwards. The \
-             server should check the content of each file, rename it, store it outside the public \
-             folder or where scripts can't run, and limit its size. If a test shows a problem, \
-             record it with `caliper add`."
-            .to_owned();
         finding.cwe = Some(434);
         finding.evidence = evidence;
         vec![finding]
@@ -119,6 +112,8 @@ mod tests {
             cors_probed: false,
             coverage_warnings: Vec::new(),
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
         let findings = FileUploadCheck.run(&target, &scan);
         assert_eq!(findings.len(), 1);

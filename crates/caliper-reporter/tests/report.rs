@@ -55,6 +55,8 @@ fn scan(status: u16) -> ScanSnapshot {
         coverage_warnings: Vec::new(),
         tls: None,
         software: Vec::new(),
+        discovered: Default::default(),
+        cloud: Vec::new(),
     }
 }
 
@@ -351,6 +353,7 @@ fn whole_client() -> AssessmentProject {
             subdomains: vec!["shop.example.com".into()],
             inconclusive: vec![],
             coverage_warnings: vec!["DKIM is unknown.".into()],
+            web: vec![],
         },
     };
     project.record(recon, vec![dmarc]);
@@ -466,4 +469,35 @@ fn the_owner_report_cuts_long_lists() {
 fn sarif_locations_can_be_records_and_ports() {
     let sarif = render_sarif(&whole_client());
     assert!(sarif.contains("\"uri\": \"dns:_dmarc.example.com?type=TXT\""));
+}
+
+#[test]
+fn attack_chains_and_exploited_vulnerabilities_lead_the_summary() {
+    let mut vulnerable = finding("wordpress.vulnerable#plugin-x", Some(CRITICAL));
+    vulnerable.known_exploited = vec!["CVE-2020-35489".into()];
+    vulnerable.remediation = "Update the plugin to 5.3.2.".into();
+    let mut users = finding("wordpress.user-list", Some(LOW));
+    for item in [&mut vulnerable, &mut users] {
+        item.asset = Some("https://example.com".into());
+        item.id = format!("{}@https://example.com", item.id);
+    }
+    let mut project = project(vec![vulnerable, users]);
+    scanned(&mut project, scan(200));
+    for report in [simple(&project), html(&project)] {
+        let summary = report.split("Detailed findings").next().unwrap();
+        assert!(summary.contains("Attack chains"));
+        assert!(summary.contains("Full WordPress takeover"));
+        assert!(
+            summary.contains("href=\"#F-01\""),
+            "chains link to their findings"
+        );
+        assert!(summary.contains("1 issue involves a vulnerability that CISA lists"));
+        assert!(report.contains("Actively exploited in the wild (CISA KEV)"));
+        assert!(!report.contains("5.3.2"), "diagnosis only: no fix text");
+    }
+    assert!(html(&project).contains("CVE-2020-35489"));
+
+    // Without the second part there is no chain, and no empty heading.
+    project.findings.truncate(1);
+    assert!(!simple(&project).contains("Attack chains"));
 }

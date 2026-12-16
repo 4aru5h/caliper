@@ -85,6 +85,8 @@ fn scan() -> ScanSnapshot {
         coverage_warnings: Vec::new(),
         tls: None,
         software: Vec::new(),
+        discovered: Default::default(),
+        cloud: Vec::new(),
     }
 }
 
@@ -260,11 +262,11 @@ fn files_from_another_format_version_are_rejected() {
     let json = project()
         .to_json()
         .unwrap()
-        .replace("\"schema_version\": 3", "\"schema_version\": 4");
+        .replace("\"schema_version\": 4", "\"schema_version\": 5");
 
     assert!(matches!(
         AssessmentProject::from_json(&json),
-        Err(ProjectError::UnsupportedVersion { found: 4 })
+        Err(ProjectError::UnsupportedVersion { found: 5 })
     ));
 }
 
@@ -543,4 +545,53 @@ fn damaged_format_1_files_are_errors_rather_than_crashes() {
             Err(ProjectError::Json(_))
         ));
     }
+}
+
+#[test]
+fn attack_chains_are_saved_fresh_and_cisa_tags_survive_edits() {
+    use caliper_core::{Evidence, Finding, Status};
+    let mut project = project();
+    let asset = project.websites[0].target.origin();
+    let found = |kind: &str, vector: Option<&str>| {
+        let (check, key) = kind.split_once('#').unwrap_or((kind, ""));
+        let key = (!key.is_empty()).then_some(key);
+        let mut finding = Finding::automated(check, key, kind);
+        finding.cvss = vector.map(|vector| vector.parse().unwrap());
+        finding.evidence = vec![Evidence::automated(
+            url::Url::parse(&format!("{asset}/")).unwrap(),
+            "seen",
+        )];
+        finding
+    };
+    let high = Some("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N");
+    let mut vulnerable = found("wordpress.vulnerable#core", high);
+    vulnerable.description = "WordPress has CVE-2019-8942.".into();
+    vulnerable.known_exploited = vec!["CVE-2019-8942".into()];
+    let reported = vec![vulnerable, found("wordpress.xmlrpc", high)];
+    record(&mut project, scan_of(1, &[("/", 200)]), reported.clone());
+    assert_eq!(project.attack_chains.len(), 1);
+
+    // An edit keeps the auditor's words, but the CISA tag follows the data.
+    let id = project.attack_chains[0].findings[0].clone();
+    let edited = project.findings.iter_mut().find(|f| f.id == id).unwrap();
+    edited.edited = true;
+    edited.title = "Auditor's title".into();
+    let mut untagged = reported.clone();
+    untagged[0].known_exploited.clear();
+    record(&mut project, scan_of(2, &[("/", 200)]), untagged);
+    let kept = project.findings.iter().find(|f| f.id == id).unwrap();
+    assert_eq!(kept.title, "Auditor's title");
+    assert!(kept.known_exploited.is_empty());
+
+    // Dismissing a part outside `record` still saves the current chains.
+    for finding in &mut project.findings {
+        if finding.kind() == "wordpress.xmlrpc" {
+            finding.status = Status::Dismissed;
+        }
+    }
+    assert_eq!(project.attack_chains.len(), 1, "stale in memory");
+    assert!(project.chains().is_empty());
+    let saved = AssessmentProject::from_json(&project.to_json().unwrap()).unwrap();
+    assert!(saved.attack_chains.is_empty());
+    assert!(!project.to_json().unwrap().contains("attack_chains"));
 }

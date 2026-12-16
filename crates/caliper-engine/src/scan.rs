@@ -35,6 +35,11 @@ pub struct ScanRequest {
     pub probe_files: bool,
     /// Ask the WordPress directory for the newest versions of what is found.
     pub wordpress_lookup: bool,
+    /// Ask each GraphQL endpoint and API description that the site's code
+    /// names, and the cloud storage it refers to, one read-only question.
+    pub api_checks: bool,
+    /// Also open pages in the installed browser, to see what scripts add.
+    pub deep: bool,
     /// Allows the site to be added to a project about other things.
     pub add_to_project: bool,
 }
@@ -54,6 +59,8 @@ impl Default for ScanRequest {
             fetch_scripts: true,
             probe_files: true,
             wordpress_lookup: true,
+            api_checks: true,
+            deep: false,
             add_to_project: false,
         }
     }
@@ -151,6 +158,8 @@ impl ScanRequest {
                 fetch_scripts: self.fetch_scripts,
                 probe_files: self.probe_files,
                 wordpress_lookup: self.wordpress_lookup,
+                api_checks: self.api_checks,
+                deep: self.deep,
                 ..CrawlOptions::default()
             },
             client: not_blank(self.client).unwrap_or(host),

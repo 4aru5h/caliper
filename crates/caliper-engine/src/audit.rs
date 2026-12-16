@@ -13,6 +13,10 @@ pub struct AuditRequest {
     /// Check the domain's email protection and DNS too.
     pub domain: bool,
     pub subdomains: bool,
+    /// See [`ReconRequest`] for these three.
+    pub check_takeovers: bool,
+    pub include_subdomains: bool,
+    pub lookalikes: bool,
     /// Check the open ports of the server the site resolves to.
     pub server_ports: bool,
     /// Also list the devices on this network, such as 192.168.1.0/24.
@@ -40,6 +44,9 @@ pub async fn plan(request: AuditRequest) -> Result<Vec<Job>, ScanError> {
         let recon = ReconRequest {
             domain: domain.to_string(),
             subdomains: request.subdomains,
+            check_takeovers: request.check_takeovers,
+            include_subdomains: request.include_subdomains,
+            lookalikes: request.lookalikes,
             authorized_by: request.website.authorized_by.clone(),
             auth_ref: request.website.auth_ref.clone(),
             client: request.website.client.clone(),
@@ -91,6 +98,7 @@ mod tests {
             subdomains: false,
             server_ports: false,
             network: Some("192.168.1.0/24".into()),
+            ..AuditRequest::default()
         }
     }
 

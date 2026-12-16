@@ -430,6 +430,8 @@ async fn directory_entry(
     slug: &str,
 ) -> Option<DirectoryEntry> {
     let address = match kind {
+        // Not in the WordPress directory.
+        SoftwareKind::Technology => return None,
         SoftwareKind::WordPress => "https://api.wordpress.org/core/version-check/1.7/".to_owned(),
         SoftwareKind::WordPressPlugin => {
             let mut url = Url::parse("https://api.wordpress.org/plugins/info/1.2/").ok()?;

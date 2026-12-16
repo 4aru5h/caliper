@@ -42,10 +42,6 @@ impl Check for CleartextTransportCheck {
         f.description = "One or more pages were served over plaintext HTTP rather than HTTPS. \
             Traffic in transit can be intercepted or modified by an on-path attacker."
             .into();
-        f.remediation =
-            "Serve the entire site exclusively over HTTPS using a valid TLS certificate \
-            and redirect all HTTP (port 80) requests to HTTPS with a 301 Permanent Redirect."
-                .into();
         f.references = vec![
             "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/09-Testing_for_Weak_Cryptography/01-Testing_for_Weak_Transport_Layer_Security".into(),
         ];
@@ -96,9 +92,6 @@ impl Check for HstsCheck {
             f.description = "HTTPS responses do not include a Strict-Transport-Security header, \
                 leaving returning visitors vulnerable to SSL-stripping downgrade attacks."
                 .into();
-            f.remediation = "Add `Strict-Transport-Security: max-age=31536000; includeSubDomains` \
-                to all HTTPS responses once HTTPS is confirmed working across subdomains."
-                .into();
             f.references = vec![
                 "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Strict-Transport-Security".into(),
             ];
@@ -116,9 +109,6 @@ impl Check for HstsCheck {
             );
             f.description = "Strict-Transport-Security is present, but its `max-age` is shorter \
                 than the recommended minimum of 6 months (15,768,000 seconds)."
-                .into();
-            f.remediation = "Increase `max-age` to at least `31536000` (1 year) and consider \
-                adding `includeSubDomains`."
                 .into();
             f.cwe = Some(523);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N");
@@ -231,9 +221,6 @@ impl Check for CspCheck {
             f.description = "Responses do not define a Content-Security-Policy header. Without CSP, \
                 the browser has no defense-in-depth restriction against injected scripts or data exfiltration."
                 .into();
-            f.remediation = "Deploy a Content-Security-Policy starting in Report-Only mode, then enforce \
-                a strict policy (e.g., `default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`)."
-                .into();
             f.references = vec!["https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP".into()];
             f.cwe = Some(693);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N");
@@ -252,10 +239,6 @@ impl Check for CspCheck {
                 missing or permits unsafe sources such as `'unsafe-inline'`, `'unsafe-eval'`, \
                 wildcards (`*`), or broad schemes (`https:`/`data:`)."
                     .into();
-            f.remediation = "Define a strict `script-src` (or `default-src`) without `'unsafe-inline'`, \
-                `'unsafe-eval'`, `*`, or scheme-wide wildcards. Use cryptographic nonces or SHA-256 \
-                hashes for required inline scripts."
-                .into();
             f.references = vec!["https://web.dev/articles/strict-csp".into()];
             f.cwe = Some(693);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N");
@@ -328,9 +311,6 @@ impl Check for ClickjackingCheck {
         f.description = "Pages can be embedded inside third-party `<iframe>` elements, enabling \
             UI redressing (clickjacking) attacks against authenticated users."
             .into();
-        f.remediation = "Set `Content-Security-Policy: frame-ancestors 'none'` (or `'self'`) and \
-            `X-Frame-Options: DENY` (or `SAMEORIGIN`) on all HTML responses."
-            .into();
         f.cwe = Some(1021);
         f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N");
         f.evidence = evidence;
@@ -373,7 +353,6 @@ impl Check for ContentTypeOptionsCheck {
         f.description = "Responses omit `X-Content-Type-Options: nosniff`, allowing browsers to \
             MIME-sniff content types and potentially interpret non-executable files as scripts."
             .into();
-        f.remediation = "Add `X-Content-Type-Options: nosniff` to all HTTP responses.".into();
         f.cwe = Some(693);
         f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:L/A:N");
         f.evidence = evidence;
@@ -402,9 +381,6 @@ impl Check for ReferrerPolicyCheck {
         let mut f = Finding::automated(self.id(), None, "Missing Referrer-Policy Header");
         f.description = "Responses do not specify a `Referrer-Policy` header. Sensitive path or \
             query parameters may leak to third-party origins via the `Referer` header."
-            .into();
-        f.remediation = "Set `Referrer-Policy: strict-origin-when-cross-origin` or `no-referrer` \
-            on HTML responses."
             .into();
         f.cwe = Some(200);
         f.cvss = None;
@@ -437,9 +413,6 @@ impl Check for PermissionsPolicyCheck {
         let mut f = Finding::automated(self.id(), None, "Missing Permissions-Policy Header");
         f.description = "Responses do not include a `Permissions-Policy` header to restrict \
             powerful browser APIs such as geolocation, camera, microphone, or payment."
-            .into();
-        f.remediation = "Add `Permissions-Policy: geolocation=(), microphone=(), camera=()` \
-            (adjusting any features your site intentionally uses)."
             .into();
         f.references = vec![
             "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Permissions-Policy".into(),
@@ -480,10 +453,6 @@ impl Check for CoopCheck {
         f.description = "Responses do not set `Cross-Origin-Opener-Policy`, leaving the browsing \
             context group shared with cross-origin tabs that open or are opened by this site."
             .into();
-        f.remediation =
-            "Set `Cross-Origin-Opener-Policy: same-origin` (or `same-origin-allow-popups` \
-            if OAuth or payment popups are used)."
-                .into();
         f.references = vec![
             "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Cross-Origin-Opener-Policy"
                 .into(),
@@ -539,9 +508,6 @@ impl Check for SensitiveCacheControlCheck {
         );
         f.description = "Pages containing password fields do not send `Cache-Control: no-store`, \
             allowing browsers or shared proxies to store sensitive responses on disk."
-            .into();
-        f.remediation = "Send `Cache-Control: no-store` on all authentication, account, and \
-            password-entry pages."
             .into();
         f.cwe = Some(525);
         f.cvss = "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:L/I:N/A:N".parse().ok();
@@ -615,9 +581,6 @@ impl Check for RobotsSensitivePathsCheck {
             "`robots.txt` is public and does not block access. Listing administrative, \
             backup, or debug paths in `Disallow:` gives attackers a map of sensitive endpoints."
                 .into();
-        f.remediation = "Protect sensitive endpoints with authentication and IP restrictions \
-            rather than hiding them in `robots.txt`, and remove internal paths from `robots.txt`."
-            .into();
         f.cwe = Some(200);
         f.cvss = None;
         f.evidence = evidence;
@@ -668,9 +631,6 @@ impl Check for ServerDisclosureCheck {
         );
         f.description = "HTTP response headers expose specific web server or framework versions, \
             helping attackers map the target to known version-specific vulnerabilities."
-            .into();
-        f.remediation = "Suppress `X-Powered-By` and strip version numbers from the `Server` \
-            header (e.g. `server_tokens off;` in Nginx or `app.disable('x-powered-by')` in Express)."
             .into();
         f.cwe = Some(200);
         f.cvss = None;
@@ -743,6 +703,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         let findings = HstsCheck.run(&target, &snap);
@@ -767,6 +729,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         assert!(CspCheck.run(&target, &snap).is_empty());
@@ -798,6 +762,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         let findings = CspCheck.run(&target, &snap);
@@ -822,6 +788,8 @@ mod tests {
             cors_probed: true,
             coverage_warnings: Vec::new(),
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         assert!(CspCheck.run(&target, &snap).is_empty());
@@ -841,6 +809,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         let findings = ClickjackingCheck.run(&target, &snap);
@@ -878,6 +848,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         assert_eq!(PermissionsPolicyCheck.run(&target, &snap).len(), 1);

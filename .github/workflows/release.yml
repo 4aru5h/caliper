@@ -39,7 +39,7 @@ jobs:
         run: |
           folder="caliper-$TAG-$TARGET"
           mkdir "$folder"
-          cp "target/$TARGET/release/caliper$EXT" "target/$TARGET/release/caliper-desktop$EXT" README.md LICENSE "$folder"
+          cp "target/$TARGET/release/caliper$EXT" "target/$TARGET/release/caliper-desktop$EXT" README.md "$folder"
           cp -r assets/fonts "$folder/font-licenses"
           rm "$folder"/font-licenses/*.woff2
           tar -czf "$folder.tar.gz" "$folder"

@@ -88,7 +88,12 @@ async fn check(dns: &FakeDns) -> (ReconSnapshot, Vec<Finding>) {
 async fn ids(dns: &FakeDns) -> Vec<String> {
     let (scan, findings) = check(dns).await;
     for finding in &findings {
-        assert!(!finding.evidence.is_empty() && !finding.remediation.is_empty());
+        assert!(!finding.evidence.is_empty());
+        assert!(
+            finding.remediation.is_empty(),
+            "diagnosis only: {}",
+            finding.id
+        );
         // The project can only tell that it is fixed if this was looked up.
         for evidence in &finding.evidence {
             let Location::Dns { name, kind } = &evidence.location else {
@@ -103,7 +108,8 @@ async fn ids(dns: &FakeDns) -> Vec<String> {
         let plain = caliper_core::advice::plain(finding);
         assert!(plain.is_some(), "{} has no plain text", finding.id);
         let scored = finding.severity() != Severity::None;
-        assert_eq!(scored, finding.id.starts_with("email."), "{}", finding.id);
+        let email_risk = finding.id.starts_with("email.") && !finding.id.starts_with("email.bimi");
+        assert_eq!(scored, email_risk, "{}", finding.id);
     }
     findings.into_iter().map(|finding| finding.id).collect()
 }
@@ -156,9 +162,14 @@ async fn weak_spf_records_are_reported() {
     for open in ["v=spf1 +all", "v=spf1 all", "v=spf1 redirect=open.test"] {
         assert_eq!(problem(open).await, "email.spf#allows-everyone", "{open}");
     }
-    for neutral in ["v=spf1 a ?all", "v=spf1 a", "v=spf1 redirect=nothing.test"] {
+    for neutral in ["v=spf1 a ?all", "v=spf1 a"] {
         assert_eq!(problem(neutral).await, "email.spf#neutral", "{neutral}");
     }
+    // RFC 7208 makes a redirect to a name without SPF a permanent error.
+    assert_eq!(
+        problem("v=spf1 redirect=nothing.test").await,
+        "email.spf#neutral email.spf#broken-include"
+    );
     assert_eq!(problem("v=spf10 -all").await, "email.spf#missing");
     let ten = "a mx ".repeat(5);
     assert_eq!(problem(&format!("v=spf1 {ten} -all")).await, "");
@@ -292,6 +303,7 @@ async fn unanswered_questions_lead_to_no_conclusions() {
             RecordKind::Txt,
             &["v=spf1 include:a.test -all"],
         );
+        dns.set("a.test", RecordKind::Txt, &["v=spf1 -all"]);
         dns.answer(name, kind, DnsAnswer::Failed);
         let (scan, findings) = check(&dns).await;
         assert!(scan.coverage_warnings[0].contains("didn't answer 1 question,"));
@@ -374,15 +386,17 @@ async fn nothing_is_ever_sent_to_the_domain() {
         *requests.lock().unwrap(),
         ["GET http://certificates.test/?q=%25.example.com&exclude=expired&output=json HTTP/1.1"]
     );
-    // No address was looked up either, so nothing could have connected, and
-    // the subdomains that were found were left alone.
+    // No address was looked up either, so nothing could have connected. The
+    // subdomains' aliases were asked of DNS, to find ones left pointing at a
+    // service, but nothing else about them.
     let asked = dns.asked.lock().unwrap();
     assert!(asked.iter().all(|question| !question.starts_with("A ")));
     for subdomain in &scan.subdomains {
         assert!(
             !asked
                 .iter()
-                .any(|question| question.ends_with(subdomain.as_str()))
+                .any(|question| question.ends_with(subdomain.as_str())
+                    && question != &format!("CNAME {subdomain}"))
         );
     }
 }
@@ -503,4 +517,353 @@ async fn mta_sts_and_tlsrpt_are_flagged_only_when_mx_is_present() {
     // Without MX records, MTA-STS and TLS-RPT are not flagged.
     dns.answer("example.com", RecordKind::Mx, DnsAnswer::NoRecords);
     assert_eq!(ids(&dns).await, [""; 0]);
+}
+
+/// A proxy that answers by the first entry whose text is in the request's
+/// first line, or with 404, and records every first line.
+async fn routing_proxy(routes: Vec<(&'static str, String)>) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let seen = requests.clone();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut buffer = [0; 4096];
+            let length = stream.read(&mut buffer).await.unwrap_or(0);
+            let request = String::from_utf8_lossy(&buffer[..length]);
+            let line = request.lines().next().unwrap_or_default().to_owned();
+            let response = routes
+                .iter()
+                .find(|(part, _)| line.contains(part))
+                .map_or_else(
+                    || http("404 Not Found", ""),
+                    |(_, response)| response.clone(),
+                );
+            seen.lock().unwrap().push(line);
+            let _ = stream.write_all(response.as_bytes()).await;
+        }
+    });
+    (address, requests)
+}
+
+#[tokio::test]
+async fn a_second_list_of_certificates_is_used_when_the_first_fails() {
+    let spotted = r#"[{"dns_names":["example.com","www.example.com","*.cdn.example.com"]}]"#;
+    let (proxy, requests) = routing_proxy(vec![
+        ("certificates.test", http("502 Bad Gateway", "")),
+        ("spotter.test", http("200 OK", spotted)),
+    ])
+    .await;
+    let log = CertificateLog::with_backup(
+        &proxy,
+        "http://certificates.test/",
+        "http://spotter.test/v1/issuances",
+    );
+    let (scan, _) = recon(&domain(), &[], &FakeDns::good(), Some(&log))
+        .await
+        .unwrap();
+    assert_eq!(scan.subdomains, ["cdn.example.com", "www.example.com"]);
+    assert!(
+        scan.coverage_warnings
+            .iter()
+            .any(|w| w.contains("second list"))
+    );
+    let asked = requests.lock().unwrap();
+    assert_eq!(asked.len(), 2);
+    assert!(asked[1].contains("domain=example.com&include_subdomains=true"));
+}
+
+fn reach<'a>(subdomains: &'a [String]) -> Reach<'a> {
+    Reach {
+        known_subdomains: Some(subdomains),
+        ..Reach::default()
+    }
+}
+
+#[tokio::test]
+async fn aliases_to_services_that_dropped_them_are_takeovers() {
+    let mut dns = FakeDns::good();
+    dns.set(
+        "old.example.com",
+        RecordKind::Cname,
+        &["old-shop.azurewebsites.net."],
+    );
+    dns.answer(
+        "old-shop.azurewebsites.net",
+        RecordKind::A,
+        DnsAnswer::NoSuchName,
+    );
+    dns.set(
+        "live.example.com",
+        RecordKind::Cname,
+        &["live-shop.azurewebsites.net."],
+    );
+    dns.set("live-shop.azurewebsites.net", RecordKind::A, &["20.1.2.3"]);
+    dns.set(
+        "blog.example.com",
+        RecordKind::Cname,
+        &["example.github.io."],
+    );
+    let subdomains: Vec<String> = ["old.example.com", "live.example.com", "blog.example.com"]
+        .map(str::to_owned)
+        .to_vec();
+
+    // DNS alone proves the Azure one. GitHub Pages needs a visit.
+    let (scan, findings) = recon_with(&domain(), &[], &dns, reach(&subdomains))
+        .await
+        .unwrap();
+    let takeovers: Vec<_> = findings
+        .iter()
+        .filter(|f| f.kind().starts_with("dns.takeover"))
+        .map(|f| f.id.as_str())
+        .collect();
+    assert_eq!(takeovers, ["dns.takeover#old.example.com"]);
+    assert!(
+        scan.coverage_warnings
+            .iter()
+            .any(|w| w.contains("1 subdomain points"))
+    );
+    assert!(scan.web.is_empty(), "nothing was visited");
+
+    // With permission, the subdomain is visited once and shows GitHub's page.
+    let (proxy, requests) = routing_proxy(vec![(
+        "blog.example.com",
+        http(
+            "404 Not Found",
+            "<h1>There isn't a GitHub Pages site here.</h1>",
+        ),
+    )])
+    .await;
+    let web = WebClient::through(&proxy);
+    let allowed = Reach {
+        web: Some(&web),
+        check_takeovers: true,
+        ..reach(&subdomains)
+    };
+    let (scan, findings) = recon_with(&domain(), &[], &dns, allowed).await.unwrap();
+    let blog = findings
+        .iter()
+        .find(|f| f.kind() == "dns.takeover#blog.example.com")
+        .unwrap();
+    assert_eq!(blog.severity(), Severity::High);
+    assert_eq!(blog.evidence.len(), 2);
+    let asked = requests.lock().unwrap().clone();
+    assert!(
+        asked
+            .iter()
+            .any(|line| line == "GET http://blog.example.com/ HTTP/1.1")
+    );
+    assert!(
+        asked
+            .iter()
+            .all(|line| line.contains("blog.example.com") || line.contains("mta-sts")),
+        "only the aliased subdomain and the policy: {asked:?}"
+    );
+    assert!(
+        scan.web
+            .iter()
+            .all(|answer| answer.text.is_none() || answer.url.path() != "/")
+    );
+}
+
+#[tokio::test]
+async fn the_mta_sts_policy_is_read_and_judged() {
+    let policy = |text: &str| http("200 OK", text);
+    let cases = [
+        (
+            policy("version: STSv1\nmode: enforce\nmx: mail.example.com\nmax_age: 604800\n"),
+            None,
+        ),
+        (
+            policy("version: STSv1\nmode: testing\nmx: *.example.com\nmax_age: 86400\n"),
+            Some("dns.mta-sts-policy#testing"),
+        ),
+        (
+            policy("version: STSv1\nmode: enforce\nmx: *.mailhost.test\nmax_age: 86400\n"),
+            Some("dns.mta-sts-policy#mx-mismatch"),
+        ),
+        (
+            policy("mode: enforce\n"),
+            Some("dns.mta-sts-policy#invalid"),
+        ),
+        (
+            http("404 Not Found", ""),
+            Some("dns.mta-sts-policy#unreachable"),
+        ),
+    ];
+    for (response, expected) in cases {
+        let (proxy, requests) = routing_proxy(vec![("mta-sts.example.com", response)]).await;
+        let web = WebClient::through(&proxy);
+        let allowed = Reach {
+            web: Some(&web),
+            ..Reach::default()
+        };
+        let (scan, findings) = recon_with(&domain(), &[], &FakeDns::good(), allowed)
+            .await
+            .unwrap();
+        let found: Vec<&str> = findings
+            .iter()
+            .map(Finding::kind)
+            .filter(|kind| kind.starts_with("dns.mta-sts-policy"))
+            .collect();
+        assert_eq!(found, expected.into_iter().collect::<Vec<_>>());
+        assert_eq!(
+            *requests.lock().unwrap(),
+            ["GET http://mta-sts.example.com/.well-known/mta-sts.txt HTTP/1.1"]
+        );
+        assert!(scan.inconclusive.is_empty(), "{:?}", scan.inconclusive);
+    }
+    // Without the policy record, the file isn't asked for.
+    let mut dns = FakeDns::good();
+    dns.answer(
+        "_mta-sts.example.com",
+        RecordKind::Txt,
+        DnsAnswer::NoRecords,
+    );
+    let (proxy, requests) = routing_proxy(vec![]).await;
+    let web = WebClient::through(&proxy);
+    let allowed = Reach {
+        web: Some(&web),
+        ..Reach::default()
+    };
+    recon_with(&domain(), &[], &dns, allowed).await.unwrap();
+    assert!(requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn bimi_and_broken_spf_includes_are_judged() {
+    let mut dns = FakeDns::good();
+    dns.set(
+        "default._bimi.example.com",
+        RecordKind::Txt,
+        &["v=BIMI1; l=https://example.com/logo.svg; a="],
+    );
+    assert!(
+        ids(&dns).await.is_empty(),
+        "a BIMI logo with p=reject is fine"
+    );
+    dns.set(
+        "_dmarc.example.com",
+        RecordKind::Txt,
+        &["v=DMARC1; p=quarantine; pct=50"],
+    );
+    assert!(
+        ids(&dns)
+            .await
+            .contains(&"email.bimi#unenforced".to_owned())
+    );
+    dns.set(
+        "default._bimi.example.com",
+        RecordKind::Txt,
+        &["v=BIMI1; l=http://example.com/logo.png"],
+    );
+    assert!(ids(&dns).await.contains(&"email.bimi#invalid".to_owned()));
+
+    let mut dns = FakeDns::good();
+    dns.set(
+        "example.com",
+        RecordKind::Txt,
+        &["v=spf1 include:_spf.mail.test include:gone.mail.test -all"],
+    );
+    dns.set(
+        "gone.mail.test",
+        RecordKind::Txt,
+        &["google-site-verification=x"],
+    );
+    let found = ids(&dns).await;
+    assert_eq!(found, ["email.spf#broken-include"]);
+    let (_, findings) = check(&dns).await;
+    let locations: Vec<String> = findings[0]
+        .evidence
+        .iter()
+        .map(|e| e.location.to_string())
+        .collect();
+    assert!(locations.contains(&"dns:gone.mail.test?type=TXT".to_owned()));
+}
+
+#[tokio::test]
+async fn lookalikes_are_asked_only_when_allowed_and_only_of_dns() {
+    let mut dns = FakeDns::good();
+    dns.set("examp1e.com", RecordKind::A, &["203.0.113.7"]);
+    dns.set("examp1e.com", RecordKind::Mx, &["10 mx.examp1e.com."]);
+    dns.set("example.net", RecordKind::A, &["203.0.113.8"]);
+    // `.net` answers for every name here, so it proves nothing.
+    dns.set(
+        "caliper-unregistered-check.net",
+        RecordKind::A,
+        &["203.0.113.9"],
+    );
+
+    assert!(
+        !ids(&dns)
+            .await
+            .iter()
+            .any(|id| id.starts_with("dns.lookalike"))
+    );
+    assert!(
+        dns.asked
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|q| !q.contains("examp1e"))
+    );
+
+    let allowed = Reach {
+        lookalikes: true,
+        ..Reach::default()
+    };
+    let (_, findings) = recon_with(&domain(), &[], &dns, allowed).await.unwrap();
+    let lookalikes: Vec<_> = findings
+        .iter()
+        .filter(|f| f.kind().starts_with("dns.lookalike"))
+        .collect();
+    assert_eq!(lookalikes.len(), 1);
+    assert_eq!(lookalikes[0].kind(), "dns.lookalike#examp1e.com");
+    assert_eq!(lookalikes[0].evidence.len(), 2);
+    assert_eq!(lookalikes[0].cvss, None);
+}
+
+#[tokio::test]
+async fn subdomains_are_visited_only_with_permission() {
+    let subdomains: Vec<String> = ["staging.example.com", "www.example.com"]
+        .map(str::to_owned)
+        .to_vec();
+    let (proxy, requests) = routing_proxy(vec![
+        (
+            "staging.example.com",
+            http("200 OK", "<title>Staging Admin</title>"),
+        ),
+        ("www.example.com", http("200 OK", "<title>Shop</title>")),
+    ])
+    .await;
+    let web = WebClient::through(&proxy);
+    let mut dns = FakeDns::good();
+    dns.answer(
+        "_mta-sts.example.com",
+        RecordKind::Txt,
+        DnsAnswer::NoRecords,
+    );
+    let only_policy = Reach {
+        web: Some(&web),
+        ..reach(&subdomains)
+    };
+    recon_with(&domain(), &[], &dns, only_policy).await.unwrap();
+    assert!(requests.lock().unwrap().is_empty());
+
+    let allowed = Reach {
+        include_subdomains: true,
+        ..only_policy
+    };
+    let (scan, findings) = recon_with(&domain(), &[], &dns, allowed).await.unwrap();
+    assert_eq!(requests.lock().unwrap().len(), 2);
+    let forgotten: Vec<_> = findings
+        .iter()
+        .filter(|f| f.kind().starts_with("subdomains."))
+        .map(Finding::kind)
+        .collect();
+    assert_eq!(forgotten, ["subdomains.forgotten#staging.example.com"]);
+    assert!(
+        scan.web.iter().all(|answer| answer.text.is_none()),
+        "pages aren't kept"
+    );
 }

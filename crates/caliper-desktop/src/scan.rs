@@ -73,6 +73,11 @@ pub struct ScanForm {
     pub scripts: bool,
     pub file_checks: bool,
     pub wordpress_lookup: bool,
+    pub api_checks: bool,
+    pub deep: bool,
+    pub check_takeovers: bool,
+    pub include_subdomains: bool,
+    pub lookalikes: bool,
     pub save_as: Option<PathBuf>,
     pub error: Option<String>,
     pub follow_log: bool,
@@ -95,11 +100,35 @@ impl Default for ScanForm {
             scripts: true,
             file_checks: true,
             wordpress_lookup: true,
+            api_checks: true,
+            deep: false,
+            check_takeovers: false,
+            include_subdomains: false,
+            lookalikes: false,
             save_as: None,
             error: None,
             follow_log: true,
         }
     }
+}
+
+/// What a domain check may do beyond asking DNS about the domain.
+fn domain_reach(ui: &mut egui::Ui, form: &mut ScanForm) {
+    ui.checkbox(
+        &mut form.check_takeovers,
+        "Visit subdomains that point to hosting services, to confirm takeovers",
+    )
+    .on_hover_text("One request each to subdomains whose alias points to a service such as GitHub Pages or Heroku, to see whether the service still holds them.");
+    ui.checkbox(
+        &mut form.include_subdomains,
+        "Visit every subdomain found, and read its certificate",
+    )
+    .on_hover_text("One request to each of up to 50 subdomains, to find forgotten test, old and admin sites. Only with permission for all of the domain's subdomains.");
+    ui.checkbox(
+        &mut form.lookalikes,
+        "Look for registered domains that look like this one",
+    )
+    .on_hover_text("Asks DNS about up to 40 names such as examp1e.com. They are never visited.");
 }
 
 fn not_blank(text: &str) -> Option<String> {
@@ -122,6 +151,8 @@ impl ScanForm {
             fetch_scripts: self.scripts,
             probe_files: self.file_checks,
             wordpress_lookup: self.wordpress_lookup,
+            api_checks: self.api_checks,
+            deep: self.deep,
             add_to_project: self.add_to_open,
         }
     }
@@ -175,6 +206,9 @@ impl ScanForm {
                     },
                     domain: true,
                     subdomains: self.subdomains,
+                    check_takeovers: self.check_takeovers,
+                    include_subdomains: self.include_subdomains,
+                    lookalikes: self.lookalikes,
                     server_ports: self.ports,
                     network: None,
                 };
@@ -193,6 +227,9 @@ impl ScanForm {
                 let request = ReconRequest {
                     domain: self.target.trim().to_owned(),
                     subdomains: self.subdomains,
+                    check_takeovers: self.check_takeovers,
+                    include_subdomains: self.include_subdomains,
+                    lookalikes: self.lookalikes,
                     authorized_by: self.authorized_by.trim().to_owned(),
                     auth_ref: not_blank(&self.reference),
                     client: not_blank(&self.client),
@@ -302,12 +339,14 @@ impl App {
                 );
                 ui.checkbox(&mut form.ports, "Also check the open ports of the website's server")
                     .on_hover_text("Connects to common ports on the address the website runs on. Only do this if the client owns that server, not shared hosting.");
+                domain_reach(ui, form);
             }
             Kind::Domain => {
                 ui.checkbox(
                     &mut form.subdomains,
                     "Look for subdomains in public certificate logs",
                 );
+                domain_reach(ui, form);
             }
             _ => {}
         }
@@ -351,6 +390,10 @@ impl App {
                         .on_hover_text("About 20 ordinary requests for a fixed list of addresses. Nothing is changed or submitted.");
                     ui.checkbox(&mut form.wordpress_lookup, "Ask the WordPress directory for the newest plugin versions")
                         .on_hover_text("Sends only plugin and theme names to api.wordpress.org, never the site's address.");
+                    ui.checkbox(&mut form.api_checks, "Ask the site's API and cloud storage one read-only question each")
+                        .on_hover_text("GraphQL endpoints and API descriptions the site's code names, and cloud storage it refers to, such as S3 buckets and Firebase databases. Nothing is changed or downloaded beyond a few names.");
+                    ui.checkbox(&mut form.deep, "Also open up to 5 pages in the browser (slower)")
+                        .on_hover_text("Uses the installed Edge or Chrome to see links, scripts and forms that the pages' own scripts add. Without a browser, the scan carries on with the HTML alone.");
                 });
         }
 

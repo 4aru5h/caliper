@@ -137,6 +137,7 @@ fn summary(project: &AssessmentProject, findings: &[&Finding], style: Style) -> 
             @if !findings.is_empty() {
                 (distribution(findings))
             }
+            (attack_chains(project, findings, style))
             @if findings.iter().any(|finding| finding.severity() != Severity::None) {
                 h3 { "Highest-priority findings" }
                 ol.priorities {
@@ -153,6 +154,49 @@ fn summary(project: &AssessmentProject, findings: &[&Finding], style: Style) -> 
                     }
                 }
             }
+        }
+    }
+}
+
+/// Findings that make an attack together, as `caliper_core::chains` finds
+/// them, among the findings in this report.
+fn attack_chains(project: &AssessmentProject, findings: &[&Finding], style: Style) -> Markup {
+    let chains = project.chains();
+    if chains.is_empty() {
+        return html! {};
+    }
+    let position = |id: &str| findings.iter().position(|finding| finding.id == id);
+    html! {
+        h3 { "Attack chains" }
+        p {
+            "Some findings are more dangerous together than apart. Each chain below "
+            "combines findings in this report into an attack that becomes likely."
+        }
+        @for chain in &chains {
+            @let severity = chain.severity(&project.findings);
+            div.chain {
+                h4 { (chain.name) " " span.severity.(class(severity)) { (label(severity)) } }
+                p { (chain.impact) }
+                ul {
+                    @for member in chain.members(&project.findings) {
+                        @if let Some(index) = position(&member.id) {
+                            li {
+                                a href={ "#" (reference(index)) } { (reference(index)) }
+                                " " (title(member, style))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A mark for findings whose CVEs CISA lists as exploited in real attacks.
+fn exploited(finding: &Finding) -> Markup {
+    html! {
+        @if finding.is_known_exploited() {
+            span.kev { "Actively exploited in the wild (CISA KEV)" }
         }
     }
 }
@@ -239,6 +283,14 @@ fn generated_summary(project: &AssessmentProject, findings: &[&Finding], style: 
                 } @else {
                     "Nothing has been scanned, so this report covers only what was found by hand."
                 }
+            } }
+        }
+        @let exploited_count = findings.iter().filter(|finding| finding.is_known_exploited()).count();
+        @if exploited_count > 0 {
+            p { strong {
+                (count(exploited_count, "issue involves", "issues involve"))
+                " a vulnerability that CISA lists as actively exploited in the wild, in its "
+                "Known Exploited Vulnerabilities catalog. Attackers already use these."
             } }
         }
         @match findings.first() {
@@ -355,6 +407,7 @@ fn overview(project: &AssessmentProject, findings: &[&Finding], style: Style) ->
                             td.id { a href={ "#" (reference(index)) } { (reference(index)) } }
                             td {
                                 (title(finding, style))
+                                @if finding.is_known_exploited() { br; (exploited(finding)) }
                                 @if let Some(name) = asset_of(project, finding) { br; span.mono { (name) } }
                             }
                             td { span.severity.(class(finding.severity())) { (label(finding.severity())) } }
@@ -378,6 +431,7 @@ fn detail(project: &AssessmentProject, index: usize, finding: &Finding, style: S
                 (severity_tag(finding))
             }
             @if !technical && let Some(plain) = plain { p.impact { (plain.impact) } }
+            @if finding.is_known_exploited() { p { (exploited(finding)) } }
             dl.facts {
                 @if let Some(name) = asset_of(project, finding) {
                     div { dt { "Found on" } dd.mono { (name) } }
@@ -390,6 +444,15 @@ fn detail(project: &AssessmentProject, index: usize, finding: &Finding, style: S
                         div {
                             dt { "Weakness" }
                             dd { a href={ "https://cwe.mitre.org/data/definitions/" (cwe) ".html" } { "CWE-" (cwe) } }
+                        }
+                    }
+                }
+                @if finding.is_known_exploited() {
+                    div {
+                        dt { "Exploited" }
+                        dd {
+                            "Listed in CISA's Known Exploited Vulnerabilities catalog: "
+                            span.mono { (finding.known_exploited.join(", ")) }
                         }
                     }
                 }
@@ -564,6 +627,26 @@ fn scope(website: &Website) -> Markup {
             (authorized_by(Asset::Website(website)))
             @if let Some(scan) = &website.scan {
                 div { dt { "Responses examined" } dd { (scan.pages.len()) } }
+                @if !scan.cloud.is_empty() {
+                    div {
+                        dt { "Also asked" }
+                        dd {
+                            "Cloud storage that the site's own code names, one read-only request each: "
+                            span.mono {
+                                @for (index, page) in scan.cloud.iter().enumerate() {
+                                    @if index > 0 { ", " }
+                                    (page.url.host_str().unwrap_or_default())
+                                }
+                            }
+                        }
+                    }
+                }
+                @if !scan.discovered.rendered.is_empty() {
+                    div {
+                        dt { "Opened in a browser" }
+                        dd { (count(scan.discovered.rendered.len(), "page", "pages")) ", to see what their scripts add" }
+                    }
+                }
                 @if let Some(tls) = &scan.tls {
                     div {
                         dt { "TLS" }

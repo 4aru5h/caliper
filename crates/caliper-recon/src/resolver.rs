@@ -35,6 +35,8 @@ impl Resolve for SystemResolver {
             RecordKind::Ns => RecordType::NS,
             RecordKind::Caa => RecordType::CAA,
             RecordKind::Ds => RecordType::DS,
+            RecordKind::A => RecordType::A,
+            RecordKind::Cname => RecordType::CNAME,
         };
         // The dot stops the resolver from adding the local network's suffix.
         match self.0.lookup(format!("{name}."), wanted).await {

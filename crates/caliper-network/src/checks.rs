@@ -96,7 +96,6 @@ fn docker_api(scan: &NetworkSnapshot, public: bool) -> Finding {
     };
     Finding {
         description: "Port 2375 is the unencrypted Docker daemon API, which normally requires no password. Anyone who can reach it can start containers with root access to the host.".into(),
-        remediation: "Stop listening on TCP port 2375 immediately. Use the local Unix socket, or require mutual TLS on port 2376 and restrict access with a firewall.".into(),
         cwe: Some(306),
         evidence: open(scan, &[2375]),
         ..finding("network.docker-api", None, title.into(), Some(vector))
@@ -117,7 +116,6 @@ fn etcd(scan: &NetworkSnapshot, public: bool) -> Finding {
     };
     Finding {
         description: "Port 2379 is used by etcd, which stores cluster configuration and secrets. The scan did not try to read keys, so confirm whether client certificates are required.".into(),
-        remediation: "Restrict port 2379 to control-plane nodes only with a firewall and enforce mutual TLS authentication.".into(),
         cwe: Some(284),
         evidence: open(scan, &[2379]),
         ..finding("network.etcd", None, title.into(), Some(vector))
@@ -132,7 +130,6 @@ fn cleartext_mail(scan: &NetworkSnapshot, public: bool) -> Finding {
     };
     Finding {
         description: "Unencrypted POP3 (110) or IMAP (143) accepts connections. Unless STARTTLS is strictly enforced, email passwords and messages can be read on the network.".into(),
-        remediation: "Require IMAPS (port 993) and POP3S (port 995) with TLS, and disable plaintext ports 110 and 143.".into(),
         cwe: Some(319),
         evidence: open(scan, &[110, 143]),
         ..finding(
@@ -147,7 +144,6 @@ fn cleartext_mail(scan: &NetworkSnapshot, public: bool) -> Finding {
 fn directory(scan: &NetworkSnapshot) -> Finding {
     Finding {
         description: "Unencrypted LDAP (port 389) is reachable from the internet. Directory services hold user accounts and organizational structure and should not be exposed publicly.".into(),
-        remediation: "Block port 389 at the firewall or router. Keep directory services internal and accessible only over a VPN with LDAPS (port 636).".into(),
         cwe: Some(284),
         evidence: open(scan, &[389]),
         ..finding(
@@ -174,7 +170,6 @@ fn exposed_dashboard(scan: &NetworkSnapshot) -> Finding {
     });
     Finding {
         description: "A web server is exposed to the internet on a common development, admin or metrics port without HTTPS. These ports often host internal panels, staging apps or unauthenticated metrics.".into(),
-        remediation: "Close the port on the firewall if it is not meant to be public, or place it behind an HTTPS reverse proxy with authentication.".into(),
         cwe: Some(284),
         evidence: found,
         ..finding(
@@ -194,7 +189,6 @@ fn telnet(scan: &NetworkSnapshot, public: bool) -> Finding {
     };
     Finding {
         description: "Telnet sends everything without encryption, including passwords. Anyone who can watch the network can read them and take control of the device.".into(),
-        remediation: "Turn Telnet off in the device's settings and use SSH or its HTTPS page instead. If it supports neither, replace it or keep it on a separate network. Change its password afterwards.".into(),
         cwe: Some(319),
         evidence: open(scan, &[23]),
         ..finding("network.cleartext-login", Some("telnet"), "Telnet Is Enabled".into(), Some(vector))
@@ -209,7 +203,6 @@ fn ftp(scan: &NetworkSnapshot, public: bool) -> Finding {
     };
     Finding {
         description: "FTP normally sends passwords and files without encryption. Some servers can require encryption, which this scan doesn't test.".into(),
-        remediation: "Use SFTP instead, or set the server to require TLS. Turn FTP off if nobody uses it.".into(),
         cwe: Some(319),
         evidence: open(scan, &[21]),
         ..finding("network.cleartext-login", Some("ftp"), "FTP Is Enabled".into(), Some(vector))
@@ -240,14 +233,8 @@ fn remote_access(
             None,
         )
     };
-    let remediation = if public {
-        "Close this port on the router. If people need remote access, let them connect through a VPN with two-step login first."
-    } else {
-        "Turn it off where nobody needs it. Elsewhere, allow it only from the computers that use it, and require strong passwords and two-step login."
-    };
     Finding {
         description,
-        remediation: remediation.into(),
         cwe: Some(284),
         evidence: open(scan, &[port]),
         ..finding("network.remote-access", Some(key), title, vector)
@@ -268,7 +255,6 @@ fn databases(scan: &NetworkSnapshot, public: bool) -> Finding {
     };
     Finding {
         description: "A database accepts connections from other devices. The scan did not try to sign in, so it can't say whether a password is required.".into(),
-        remediation: "Allow connections only from the servers that use the database, with its firewall or its own settings. Check that it requires a password, and that no default password is in use.".into(),
         cwe: Some(284),
         evidence: open(scan, DATABASES),
         ..finding("network.database", None, title.into(), Some(vector))
@@ -278,7 +264,6 @@ fn databases(scan: &NetworkSnapshot, public: bool) -> Finding {
 fn file_sharing(scan: &NetworkSnapshot) -> Finding {
     Finding {
         description: "Windows file sharing can be reached from the internet. It is meant for use inside an office, and serious attacks such as WannaCry have spread through it.".into(),
-        remediation: "Close ports 139 and 445 on the router. Use a VPN or a cloud storage service to share files outside the office.".into(),
         cwe: Some(284),
         evidence: open(scan, &[139, 445]),
         ..finding(
@@ -304,7 +289,6 @@ fn plain_logins(scan: &NetworkSnapshot, public: bool) -> Finding {
     });
     Finding {
         description: "A device asks for a password on a page without HTTPS, so anyone who can watch the network can read it.".into(),
-        remediation: "Turn on HTTPS in the device's settings, and turn off its plain HTTP page. If it has no such setting, allow access to the page only from the computers that manage it.".into(),
         cwe: Some(319),
         evidence: found,
         ..finding("network.plain-login", None, "Login Page Without HTTPS".into(), Some(vector))
@@ -324,7 +308,6 @@ fn expired_certificates(scan: &NetworkSnapshot) -> Finding {
     });
     Finding {
         description: "A device presents a certificate that has expired. Browsers warn about it, which teaches people to ignore such warnings.".into(),
-        remediation: "Create a new certificate in the device's settings.".into(),
         cwe: Some(298),
         evidence: found,
         ..finding("network.certificate", Some("expired"), "Expired Certificate on a Device".into(), None)
@@ -339,7 +322,6 @@ fn outdated(scan: &NetworkSnapshot) -> Finding {
     });
     Finding {
         description: "A service reports a version that is possibly outdated; confirm it on the device. Many vendors fix security problems without changing the version number, so this alone doesn't show that anything is wrong.".into(),
-        remediation: "Check the device for updates. If its maker no longer provides them, plan to replace it.".into(),
         cwe: Some(1104),
         evidence: found,
         ..finding("network.outdated", None, "Possibly Outdated Software; Confirm".into(), None)

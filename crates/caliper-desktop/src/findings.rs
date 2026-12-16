@@ -234,7 +234,12 @@ impl App {
                         {
                             text = text.color(theme::MUTED).strikethrough();
                         }
-                        ui.label(text);
+                        ui.horizontal(|ui| {
+                            if finding.is_known_exploited() {
+                                theme::tag(ui, "Exploited", theme::BAD);
+                            }
+                            ui.label(text);
+                        });
                     });
                     row.col(|ui| {
                         ui.label(theme::muted(asset_name(finding)));
@@ -303,6 +308,9 @@ impl App {
                 None => "Informational".to_owned(),
             };
             theme::badge(ui, &label, theme::severity_color(severity));
+            if finding.is_known_exploited() {
+                theme::badge(ui, "Actively exploited in the wild (CISA KEV)", theme::BAD);
+            }
             theme::tag(ui, theme::status_name(finding.status), theme::MUTED);
             let change = theme::change_name(project.change(&finding), finding.presence);
             if !change.is_empty() {
@@ -396,6 +404,18 @@ impl App {
         if let Some(explained) = explained {
             theme::section(ui, "What this means", "");
             theme::prose(ui, explained.impact, theme::TEXT);
+            ui.add_space(6.0);
+        }
+        if finding.is_known_exploited() {
+            theme::section(ui, "Exploited in real attacks", "");
+            theme::prose(
+                ui,
+                &format!(
+                    "CISA's Known Exploited Vulnerabilities catalog lists {} as used by attackers.",
+                    finding.known_exploited.join(", ")
+                ),
+                theme::TEXT,
+            );
             ui.add_space(6.0);
         }
         if !finding.description.is_empty() {

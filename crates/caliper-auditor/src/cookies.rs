@@ -80,7 +80,6 @@ impl Check for CookieFlagsCheck {
             f.description = "One or more cookies set over HTTPS omit the `Secure` attribute, \
                 allowing the browser to transmit them over unencrypted HTTP connections."
                 .into();
-            f.remediation = "Add the `Secure` flag to all cookies issued by HTTPS origins.".into();
             f.cwe = Some(614);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N");
             f.evidence = missing_secure;
@@ -96,8 +95,6 @@ impl Check for CookieFlagsCheck {
             f.description = "Session or authentication-related cookies omit the `HttpOnly` flag, \
                 exposing them to theft via `document.cookie` if an XSS vulnerability exists."
                 .into();
-            f.remediation =
-                "Set the `HttpOnly` flag on all session, auth, and token cookies.".into();
             f.cwe = Some(1004);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N");
             f.evidence = missing_httponly;
@@ -112,9 +109,6 @@ impl Check for CookieFlagsCheck {
             );
             f.description = "Cookies omit an explicit `SameSite` attribute (`Lax` or `Strict`), \
                 weakening defense-in-depth against cross-site request forgery (CSRF)."
-                .into();
-            f.remediation = "Explicitly set `SameSite=Lax` (or `SameSite=Strict` for sensitive \
-                sessions) on all cookies."
                 .into();
             f.cwe = Some(1275);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:N/I:L/A:N");
@@ -288,6 +282,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         let findings = CookieFlagsCheck.run(&target, &snap);
@@ -341,6 +337,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         assert!(CookieFlagsCheck.run(&target, &snap).is_empty());

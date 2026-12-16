@@ -429,6 +429,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 name = "caliper-auditor"
 version = "0.2.0"
 dependencies = [
+ "base64 0.23.1",
  "caliper-core",
  "chrono",
  "regex",
@@ -488,6 +489,7 @@ dependencies = [
  "reqwest",
  "rustls",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tokio-rustls",
@@ -562,7 +564,9 @@ name = "caliper-recon"
 version = "0.2.0"
 dependencies = [
  "caliper-core",
+ "caliper-crawler",
  "chrono",
+ "futures-util",
  "hickory-resolver",
  "reqwest",
  "serde",

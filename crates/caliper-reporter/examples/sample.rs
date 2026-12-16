@@ -151,6 +151,8 @@ fn sample() -> Result<AssessmentProject, Box<dyn Error>> {
             chain: Vec::new(),
         }),
         software: Vec::new(),
+        discovered: Default::default(),
+        cloud: Vec::new(),
     };
     // An earlier scan, to show how the report compares them.
     let mut earlier = scan.clone();
@@ -213,6 +215,7 @@ fn add_domain_and_network(
             subdomains: vec!["shop.example.com".into(), "old.example.com".into()],
             inconclusive: vec![],
             coverage_warnings: vec![],
+            web: vec![],
         },
     };
     let missing = Finding {

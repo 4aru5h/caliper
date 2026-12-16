@@ -246,6 +246,51 @@ const PLAIN: &[(&str, &str, &str)] = &[
         "Anyone can study how the site works, which makes weaknesses easier to find.",
     ),
     (
+        "api.openapi-exposed",
+        "The site publishes a full map of its API",
+        "Attackers get a list of every address and parameter the API accepts, which makes weak spots much faster to find.",
+    ),
+    (
+        "api.graphql-introspection",
+        "The site's API describes all of its data to anyone who asks",
+        "Attackers can read the full list of data and actions behind the site, including ones the site itself never uses.",
+    ),
+    (
+        "cloud.firebase-open",
+        "The site's Firebase database can be read by anyone",
+        "Anyone on the internet can download what the database holds, such as customers' details or orders, without logging in.",
+    ),
+    (
+        "cloud.bucket-listing",
+        "A cloud storage folder the site uses lists its files to anyone",
+        "Anyone can see and download every file in it, including ones never linked from the site, such as invoices, exports or backups.",
+    ),
+    (
+        "cloud.supabase-service-role",
+        "The site's code holds the master key to its database",
+        "This key skips every access rule. Anyone who copies it from the site can read, change or delete all of the data. Treat it as stolen.",
+    ),
+    (
+        "scripts.hardcoded-secret#razorpay-key-id",
+        "A Razorpay key ID is visible in the site's code",
+        "This is normal for payment forms and gives no access by itself. It matters only if the matching secret is exposed too.",
+    ),
+    (
+        "scripts.hardcoded-secret#possible-secret",
+        "Something that looks like a password or key is in the site's code",
+        "If it is a real credential, anyone can copy it and use what it unlocks. A person should confirm what it is.",
+    ),
+    (
+        "site.email-addresses",
+        "The site lists staff email addresses",
+        "This is often intended. Scammers use these addresses to choose whom to impersonate and whom to send fake invoices to.",
+    ),
+    (
+        "stack.vulnerable",
+        "The server runs a software version with known security holes",
+        "These holes are public, and attackers scan the internet for servers that still have them. Someone should confirm the version, as some vendors fix problems without changing it.",
+    ),
+    (
         "scripts.hardcoded-secret#google-api-key",
         "A Google key is visible in the site's code",
         "This is often normal, but without limits on the key, others could use it at your expense.",
@@ -325,6 +370,66 @@ const PLAIN: &[(&str, &str, &str)] = &[
         "email.dkim#weak-key",
         "The signature on the company's email is too weak",
         "With enough effort, someone could forge email that looks genuine.",
+    ),
+    (
+        "email.spf#broken-include",
+        "The list of approved email senders points to names that don't exist",
+        "Mail servers count these as errors and may give up on the list, so real email can be rejected and fake email isn't stopped.",
+    ),
+    (
+        "email.bimi#unenforced",
+        "The company's email logo can't be shown yet",
+        "Inboxes show the logo only for domains that block fake email, so customers can't use it to tell real messages from fakes.",
+    ),
+    (
+        "email.bimi#invalid",
+        "The company's email logo record is broken",
+        "Inboxes ignore it, so the logo that helps customers spot real messages isn't shown.",
+    ),
+    (
+        "dns.mta-sts-policy#unreachable",
+        "The rule that protects incoming email can't be read",
+        "Other mail servers can't fetch it, so they fall back to delivering email without guaranteed encryption.",
+    ),
+    (
+        "dns.mta-sts-policy#invalid",
+        "The rule that protects incoming email is broken",
+        "Other mail servers ignore it, so incoming email isn't guaranteed to be encrypted.",
+    ),
+    (
+        "dns.mta-sts-policy#testing",
+        "Incoming email encryption is only being tested",
+        "Mail servers report problems but still deliver without encryption, so someone on the network could read or change incoming email.",
+    ),
+    (
+        "dns.mta-sts-policy#mx-mismatch",
+        "The rule that protects incoming email doesn't name the real mail servers",
+        "Mail servers that follow the rule may refuse to deliver the company's email.",
+    ),
+    (
+        "dns.takeover",
+        "A subdomain points to a service the company no longer uses",
+        "Anyone could sign up to that service and put their own pages on the company's address, such as a fake login or payment page.",
+    ),
+    (
+        "dns.lookalike",
+        "A domain that looks like the company's is registered",
+        "It may belong to the company. If not, scammers can use it for email and websites that customers mistake for the real ones.",
+    ),
+    (
+        "subdomains.forgotten",
+        "A test, old or admin site is open to the internet",
+        "Sites like these are often forgotten, left without updates and protected less well than the main site.",
+    ),
+    (
+        "subdomains.certificate#expired",
+        "A subdomain's security certificate has expired",
+        "Visitors see a warning, and staff get used to ignoring warnings, which makes a real attack easier to miss.",
+    ),
+    (
+        "subdomains.certificate#expiring-soon",
+        "A subdomain's security certificate expires soon",
+        "If it isn't renewed in time, visitors will see a warning instead of the site.",
     ),
     (
         "dns.mta-sts#missing",

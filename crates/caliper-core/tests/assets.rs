@@ -45,6 +45,7 @@ fn recon(day: i64, answer: DnsAnswer) -> AssetScan {
             subdomains: vec![],
             inconclusive: vec![],
             coverage_warnings: vec![],
+            web: vec![],
         },
     }
 }
@@ -184,6 +185,8 @@ fn site(pages: &[(&str, u16)], day: i64) -> AssetScan {
         cors_probed: false,
         coverage_warnings: vec![],
         software: Vec::new(),
+        discovered: Default::default(),
+        cloud: Vec::new(),
     };
     AssetScan::Website(target, scan)
 }
@@ -362,13 +365,15 @@ fn every_location_survives_saving() {
     for text in [
         "https://example.com/a?b=c",
         "dns:_dmarc.example.com?type=TXT",
+        "dns:shop.example.com?type=CNAME",
+        "dns:examp1e.com?type=A",
         "tcp://10.0.0.1:445",
     ] {
         assert_eq!(text.parse::<Location>().unwrap().to_string(), text);
     }
     for bad in [
         "dns:x",
-        "dns:x?type=A",
+        "dns:x?type=AAAA",
         "tcp://x:1",
         "tcp://10.0.0.1:99999",
         "x",

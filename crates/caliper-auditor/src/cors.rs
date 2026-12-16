@@ -82,9 +82,6 @@ impl Check for CorsCheck {
                 `Access-Control-Allow-Origin` while also setting `Access-Control-Allow-Credentials: true`. \
                 Any third-party website can make authenticated cross-origin requests and read private responses."
                 .into();
-            f.remediation = "Validate incoming `Origin` headers against an explicit server-side \
-                allowlist of trusted HTTPS origins instead of echoing arbitrary origins, and include `Vary: Origin`."
-                .into();
             f.cwe = Some(942);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:L/A:N");
             f.evidence = reflected_with_creds;
@@ -101,10 +98,6 @@ impl Check for CorsCheck {
                 While `Access-Control-Allow-Credentials` was not set, reflecting arbitrary origins is \
                 fragile and can expose IP-restricted or internal content."
                 .into();
-            f.remediation =
-                "If responses are intentionally public, use `Access-Control-Allow-Origin: *` \
-                explicitly; otherwise validate against a strict origin allowlist."
-                    .into();
             f.cwe = Some(942);
             f.cvss = None;
             f.evidence = reflected_no_creds;
@@ -122,10 +115,6 @@ impl Check for CorsCheck {
                 Fetch specification, so it does not directly leak data, but it indicates broken CORS \
                 configuration that is often fixed unsafely by reflecting `Origin`."
                 .into();
-            f.remediation =
-                "Remove `Access-Control-Allow-Credentials: true` for public endpoints, \
-                or replace `*` with a strict allowlist of trusted origins and `Vary: Origin`."
-                    .into();
             f.cwe = Some(942);
             f.cvss = None;
             f.evidence = wildcard_creds;
@@ -141,10 +130,6 @@ impl Check for CorsCheck {
             f.description = "Responses allow `Access-Control-Allow-Origin: null`. Sandboxed iframes \
                 and local files send `Origin: null`, allowing untrusted sites to read cross-origin data."
                 .into();
-            f.remediation =
-                "Never allow `null` in `Access-Control-Allow-Origin`. Validate incoming \
-                `Origin` headers against a strict allowlist of HTTPS origins."
-                    .into();
             f.cwe = Some(942);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N");
             f.evidence = null_origin;
@@ -196,6 +181,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
         (target, snap)
     }

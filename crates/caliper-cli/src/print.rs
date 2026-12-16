@@ -5,10 +5,12 @@ use std::fmt::Write;
 
 use caliper_core::advice::plain;
 use caliper_core::cvss::Severity;
-use caliper_core::{AssessmentProject, Asset, Change, DnsAnswer, Finding, Presence, Status};
+use caliper_core::{
+    AssessmentProject, Asset, Change, DnsAnswer, Finding, Presence, RecordKind, Status,
+};
 use chrono::Local;
 
-use crate::ui::{BOLD, CYAN, DIM, GREEN, Paint, YELLOW, clean, wrap};
+use crate::ui::{BOLD, CYAN, DIM, GREEN, Paint, RED, YELLOW, clean, wrap};
 
 /// Places listed for each finding in Nerd Mode before the rest are counted.
 const MAX_PLACES: usize = 10;
@@ -67,6 +69,38 @@ fn write_summary(
             clean(&asset.name()),
             paint.paint(DIM, &when)
         )?;
+        // Anything contacted beyond the asset itself is said, never silent.
+        let beyond = match asset {
+            Asset::Website(website) => website.scan.as_ref().and_then(|scan| {
+                let hosts: Vec<&str> = scan.cloud.iter().filter_map(|p| p.url.host_str()).collect();
+                (!hosts.is_empty()).then(|| {
+                    format!(
+                        "also asked cloud storage its code names: {}",
+                        hosts.join(", ")
+                    )
+                })
+            }),
+            Asset::Domain(domain) => domain.scan.as_ref().and_then(|scan| {
+                let visited = scan
+                    .web
+                    .iter()
+                    .filter(|answer| answer.url.path() == "/")
+                    .filter_map(|answer| answer.url.host_str())
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len();
+                let noun = if visited == 1 {
+                    "subdomain"
+                } else {
+                    "subdomains"
+                };
+                (visited > 0).then(|| format!("also visited {visited} {noun}"))
+            }),
+            Asset::Network(_) => None,
+        };
+        if let Some(beyond) = beyond {
+            let text = wrap(&clean(&beyond), width.saturating_sub(4), 4);
+            writeln!(out, "    {}", paint.paint(DIM, &text))?;
+        }
     }
     writeln!(out)?;
 
@@ -100,6 +134,8 @@ fn write_summary(
         paint.paint(BOLD, &heading),
         counts.join("  ")
     )?;
+
+    write_chains(out, project, &findings, paint, width)?;
 
     for (index, finding) in findings.iter().enumerate() {
         writeln!(out)?;
@@ -138,6 +174,52 @@ fn write_summary(
     Ok(())
 }
 
+/// Findings that make an attack together, with the numbers `show` gives them.
+fn write_chains(
+    out: &mut String,
+    project: &AssessmentProject,
+    numbered: &[&Finding],
+    paint: Paint,
+    width: usize,
+) -> std::fmt::Result {
+    let chains = project.chains();
+    if chains.is_empty() {
+        return Ok(());
+    }
+    writeln!(out, "\n{}", paint.paint(BOLD, "Attack chains"))?;
+    for chain in &chains {
+        let severity = chain.severity(&project.findings);
+        writeln!(
+            out,
+            "  {} {}  {}",
+            paint.paint(RED, "▲"),
+            paint.paint(BOLD, &chain.name),
+            paint.severity(severity).trim_end()
+        )?;
+        writeln!(
+            out,
+            "    {}",
+            wrap(&chain.impact, width.saturating_sub(4), 4)
+        )?;
+        let numbers: Vec<String> = chain
+            .members(&project.findings)
+            .filter_map(|member| numbered.iter().position(|f| f.id == member.id))
+            .map(|index| (index + 1).to_string())
+            .collect();
+        let label = if numbers.len() == 1 {
+            "Finding"
+        } else {
+            "Findings"
+        };
+        writeln!(
+            out,
+            "    {}",
+            paint.paint(DIM, &format!("{label} {}", numbers.join(", ")))
+        )?;
+    }
+    Ok(())
+}
+
 fn shown_title(finding: &Finding, nerd: bool) -> &str {
     match plain(finding) {
         Some(plain) if !nerd => plain.title,
@@ -170,6 +252,9 @@ fn tags(project: &AssessmentProject, finding: &Finding, paint: Paint) -> (String
     }
     if finding.status == Status::Confirmed {
         push(GREEN, "confirmed".to_owned());
+    }
+    if finding.is_known_exploited() {
+        push(RED, "exploited in the wild (CISA KEV)".to_owned());
     }
     (parts.join("  "), plain_width)
 }
@@ -240,6 +325,9 @@ fn write_finding(
     if let Some(cwe) = finding.cwe {
         field(out, "cwe", &format!("CWE-{cwe}"))?;
     }
+    if finding.is_known_exploited() {
+        field(out, "kev", &finding.known_exploited.join(", "))?;
+    }
     for evidence in finding.evidence.iter().take(MAX_PLACES) {
         let seen = format!("{}: {}", evidence.location.describe(), evidence.detail);
         field(out, "seen", &seen)?;
@@ -308,13 +396,65 @@ fn write_telemetry(out: &mut String, asset: Asset<'_>, paint: Paint) -> std::fmt
                     )?;
                 }
             }
+            if !scan.software.is_empty() {
+                writeln!(out, "  {}", paint.paint(DIM, "software"))?;
+                for software in &scan.software {
+                    let version = software.version.as_deref().unwrap_or("version not shown");
+                    writeln!(
+                        out,
+                        "    {} {}  {}",
+                        clean(&software.slug),
+                        clean(version),
+                        paint.paint(DIM, &format!("from {}", clean(&software.how)))
+                    )?;
+                }
+            }
+            let discovered = &scan.discovered;
+            let lists: [(&str, Vec<String>); 4] = [
+                (
+                    "opened in a browser",
+                    discovered.rendered.iter().map(|u| u.to_string()).collect(),
+                ),
+                (
+                    "GraphQL endpoints",
+                    discovered.graphql.iter().map(|u| u.to_string()).collect(),
+                ),
+                (
+                    "cloud services the code names",
+                    discovered.cloud.iter().map(|u| u.to_string()).collect(),
+                ),
+                ("routes the code names", discovered.routes.clone()),
+            ];
+            for (label, items) in lists {
+                if items.is_empty() {
+                    continue;
+                }
+                writeln!(out, "  {}", paint.paint(DIM, label))?;
+                for item in items.iter().take(50) {
+                    writeln!(out, "    {}", clean(item))?;
+                }
+                if items.len() > 50 {
+                    writeln!(
+                        out,
+                        "    {}",
+                        paint.paint(DIM, &format!("and {} more", items.len() - 50))
+                    )?;
+                }
+            }
         }
         Asset::Domain(domain) => {
             let Some(scan) = &domain.scan else {
                 return Ok(());
             };
             for lookup in &scan.lookups {
-                let question = format!("{:<4} {}", lookup.kind.to_string(), clean(&lookup.name));
+                // Aliases and addresses are asked about many names, most of
+                // which have none.
+                let quiet = matches!(lookup.kind, RecordKind::A | RecordKind::Cname)
+                    && matches!(lookup.answer, DnsAnswer::NoRecords | DnsAnswer::NoSuchName);
+                if quiet {
+                    continue;
+                }
+                let question = format!("{:<5} {}", lookup.kind.to_string(), clean(&lookup.name));
                 let question = paint.paint(CYAN, &question);
                 match &lookup.answer {
                     DnsAnswer::Records(records) => {
@@ -334,14 +474,48 @@ fn write_telemetry(out: &mut String, asset: Asset<'_>, paint: Paint) -> std::fmt
                 }
             }
             if !scan.subdomains.is_empty() {
-                writeln!(
-                    out,
-                    "  {}",
-                    paint.paint(DIM, "subdomains in public certificates, not contacted")
-                )?;
+                let visited = scan.web.iter().any(|answer| answer.url.path() == "/");
+                let note = if visited {
+                    "subdomains in public certificates"
+                } else {
+                    "subdomains in public certificates, not contacted"
+                };
+                writeln!(out, "  {}", paint.paint(DIM, note))?;
                 for name in &scan.subdomains {
                     writeln!(out, "    {}", clean(name))?;
                 }
+            }
+            if !scan.web.is_empty() {
+                writeln!(out, "  {}", paint.paint(DIM, "web requests"))?;
+            }
+            for answer in &scan.web {
+                let status = match (answer.status, &answer.error) {
+                    (0, Some(error)) => paint.paint(YELLOW, &clean(error)),
+                    (status, _) => paint.paint(
+                        if status < 400 { GREEN } else { YELLOW },
+                        &status.to_string(),
+                    ),
+                };
+                let mut says: Vec<String> = Vec::new();
+                says.extend(answer.title.as_deref().map(clean));
+                says.extend(answer.server.as_deref().map(clean));
+                says.extend(
+                    answer.unclaimed.as_deref().map(|service| {
+                        format!("{}'s page for an unclaimed address", clean(service))
+                    }),
+                );
+                if let Some(certificate) = &answer.certificate {
+                    says.push(format!(
+                        "certificate expires {}",
+                        certificate.expires_at.format("%Y-%m-%d")
+                    ));
+                }
+                writeln!(
+                    out,
+                    "    {status} {}  {}",
+                    clean(answer.url.as_str()),
+                    paint.paint(DIM, &says.join(" · "))
+                )?;
             }
         }
         Asset::Network(network) => {
@@ -404,6 +578,8 @@ mod tests {
             cors_probed: true,
             coverage_warnings: vec!["One page could not be retrieved.".into()],
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
         let finding = Finding {
             evidence: vec![Evidence::automated(url, "Missing \u{1b}]0;x\u{7}header")],
@@ -500,6 +676,8 @@ mod tests {
                 cors_probed: false,
                 coverage_warnings: vec![],
                 software: Vec::new(),
+                discovered: Default::default(),
+                cloud: Vec::new(),
             },
             vec![],
         );
@@ -520,5 +698,31 @@ mod tests {
 
         let nerd = summary(&project, true, Paint::none(), 80);
         assert!(nerd.contains("vector   CVSS:3.1/"), "{nerd}");
+    }
+
+    #[test]
+    fn attack_chains_and_exploited_findings_stand_out() {
+        let mut project = project();
+        let at = |kind: &str| {
+            let (check, key) = kind.split_once('#').unwrap_or((kind, ""));
+            let mut finding = Finding::automated(check, (!key.is_empty()).then_some(key), kind);
+            finding.cvss = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N".parse().ok();
+            finding.id = format!("{}@https://example.com", finding.id);
+            finding.asset = Some("https://example.com".into());
+            finding
+        };
+        let mut vulnerable = at("wordpress.vulnerable#core");
+        vulnerable.known_exploited = vec!["CVE-2019-8942".into()];
+        project.findings = vec![vulnerable, at("wordpress.xmlrpc")];
+        let text = summary(&project, false, Paint::none(), 100);
+        assert!(text.contains("Attack chains"), "{text}");
+        assert!(text.contains("Full WordPress takeover"));
+        assert!(
+            text.contains("Findings 1, 2") || text.contains("Findings 2, 1"),
+            "{text}"
+        );
+        assert!(text.contains("exploited in the wild (CISA KEV)"));
+        let nerd = summary(&project, true, Paint::none(), 100);
+        assert!(nerd.contains("kev      CVE-2019-8942"), "{nerd}");
     }
 }

@@ -10,7 +10,9 @@ use caliper_core::{
 };
 use caliper_crawler::{CrawlOptions, CrawlProgress, revisit};
 use caliper_network::Progress as NetworkProgress;
-use caliper_recon::{CertificateLog, Resolve, SystemResolver, parse_selector, recon};
+use caliper_recon::{
+    CertificateLog, Reach, Resolve, SystemResolver, WebClient, parse_selector, recon_with,
+};
 use serde::Deserialize;
 
 use crate::scan::{
@@ -26,6 +28,13 @@ pub struct ReconRequest {
     pub selectors: Vec<String>,
     /// Whether to look for subdomains in the public list of certificates.
     pub subdomains: bool,
+    /// Visit subdomains whose alias points to a hosting service, to confirm
+    /// that the service no longer holds them.
+    pub check_takeovers: bool,
+    /// Visit every subdomain found, and read its certificate.
+    pub include_subdomains: bool,
+    /// Ask DNS about a few names that look like the domain.
+    pub lookalikes: bool,
     pub authorized_by: String,
     pub auth_ref: Option<String>,
     /// Used only for a new project, as is `name`.
@@ -40,6 +49,9 @@ impl Default for ReconRequest {
             domain: String::new(),
             selectors: Vec::new(),
             subdomains: true,
+            check_takeovers: false,
+            include_subdomains: false,
+            lookalikes: false,
             authorized_by: String::new(),
             auth_ref: None,
             client: None,
@@ -75,6 +87,11 @@ pub struct ReconJob {
     domain: DomainName,
     selectors: Vec<String>,
     subdomains: bool,
+    /// Those of an earlier check, for a recheck.
+    known_subdomains: Option<Vec<String>>,
+    check_takeovers: bool,
+    include_subdomains: bool,
+    lookalikes: bool,
     authorization: Authorization,
     labels: Labels,
     add_to_project: bool,
@@ -97,6 +114,10 @@ impl ReconRequest {
                 .map(|text| parse_selector(text))
                 .collect::<Result<_, _>>()?,
             subdomains: self.subdomains,
+            known_subdomains: None,
+            check_takeovers: self.check_takeovers,
+            include_subdomains: self.include_subdomains,
+            lookalikes: self.lookalikes,
             authorization: Authorization::now(&self.authorized_by, self.auth_ref)?,
             labels: Labels {
                 client: not_blank(self.client).unwrap_or_else(|| domain.to_string()),
@@ -132,7 +153,7 @@ pub struct RecheckJob {
 #[derive(Debug, Clone)]
 enum Place {
     Website(Box<Website>, Vec<url::Url>),
-    Domain(DomainName, Vec<String>, Authorization),
+    Domain(Box<ReconJob>),
     Network(NetworkRange, Vec<(std::net::Ipv4Addr, u16)>, Authorization),
 }
 
@@ -140,7 +161,7 @@ impl Place {
     fn name(&self) -> String {
         match self {
             Self::Website(website, _) => website.target.origin(),
-            Self::Domain(name, ..) => name.to_string(),
+            Self::Domain(job) => job.domain.to_string(),
             Self::Network(range, ..) => range.to_string(),
         }
     }
@@ -174,11 +195,32 @@ impl RecheckRequest {
                     };
                     Place::Website(Box::new(website), urls.into_iter().collect())
                 }
-                Asset::Domain(domain) => Place::Domain(
-                    domain.name.clone(),
-                    domain.selectors.clone(),
-                    authorization.clone(),
-                ),
+                Asset::Domain(domain) => {
+                    // Look again only in the ways that found something.
+                    let open = |prefix: &str| {
+                        project.findings.iter().any(|finding| {
+                            finding.asset.as_ref() == Some(&id)
+                                && is_open(finding)
+                                && finding.kind().starts_with(prefix)
+                        })
+                    };
+                    let earlier = domain.scan.as_ref();
+                    Place::Domain(Box::new(ReconJob {
+                        domain: domain.name.clone(),
+                        selectors: domain.selectors.clone(),
+                        subdomains: false,
+                        known_subdomains: earlier.map(|scan| scan.subdomains.clone()),
+                        check_takeovers: open("dns.takeover"),
+                        include_subdomains: open("subdomains."),
+                        lookalikes: open("dns.lookalike"),
+                        authorization: authorization.clone(),
+                        labels: Labels {
+                            client: String::new(),
+                            name: String::new(),
+                        },
+                        add_to_project: false,
+                    }))
+                }
                 Asset::Network(network) => {
                     let ports = seen.into_iter().filter_map(|location| match location {
                         Location::Port { address, port } => Some((*address, *port)),
@@ -269,6 +311,17 @@ impl Job {
     /// Runs the scan. Fails if it saw nothing, as a lack of findings would
     /// then look like a clean result.
     pub async fn run(&self, on_progress: OnProgress<'_>) -> Result<Results, ScanError> {
+        let mut results = self.look(on_progress).await?;
+        // Whether CISA lists a CVE as exploited is known only now.
+        if let Some(catalog) = caliper_auditor::kev::installed_catalog() {
+            for (_, findings) in &mut results.scans {
+                caliper_auditor::kev::tag(findings, &catalog);
+            }
+        }
+        Ok(results)
+    }
+
+    async fn look(&self, on_progress: OnProgress<'_>) -> Result<Results, ScanError> {
         match self {
             Self::Website(scan) => {
                 let mut watch = |event| on_progress(JobProgress::Crawl(event));
@@ -279,12 +332,8 @@ impl Job {
             }
             Self::Domain(job) => {
                 let resolver = SystemResolver::new()?;
-                let log = match job.subdomains {
-                    true => Some(CertificateLog::new().map_err(caliper_recon::ReconError::Http)?),
-                    false => None,
-                };
-                on_progress(JobProgress::Step(recon_step(job.subdomains).to_owned()));
-                Ok(Results::one(job.run_with(&resolver, log.as_ref()).await?))
+                on_progress(JobProgress::Step(recon_step(job)));
+                Ok(Results::one(job.run_with(&resolver).await?))
             }
             Self::Network(job) => {
                 let mut watch = |event| on_progress(JobProgress::Network(event));
@@ -292,7 +341,8 @@ impl Job {
                 if scan.devices.is_empty() {
                     return Err(ScanError::NoDevices);
                 }
-                let findings = caliper_network::check(job.range, &scan);
+                let mut findings = caliper_network::check(job.range, &scan);
+                findings.extend(caliper_auditor::stack::network_findings(&scan));
                 let scan = AssetScan::Network {
                     range: job.range,
                     authorization: job.authorization.clone(),
@@ -352,22 +402,47 @@ async fn audit(
     }
 }
 
-/// Says which public sources a domain check asks, as the plan promises.
-fn recon_step(subdomains: bool) -> &'static str {
-    if subdomains {
-        "Asking public DNS servers and the public list of certificates"
-    } else {
-        "Asking public DNS servers"
+/// Says which sources a domain check asks, and what it visits, as the plan
+/// promises.
+fn recon_step(job: &ReconJob) -> String {
+    let mut asked = vec!["public DNS servers"];
+    if job.subdomains {
+        asked.push("public lists of certificates");
     }
+    let mut step = format!(
+        "Asking {}, and reading the domain's MTA-STS policy",
+        asked.join(" and ")
+    );
+    if job.include_subdomains {
+        step.push_str(", then visiting its subdomains");
+    } else if job.check_takeovers {
+        step.push_str(", then visiting subdomains that point to hosting services");
+    }
+    if job.lookalikes {
+        step.push_str(", and asking DNS about lookalike domains");
+    }
+    step
 }
 
 impl ReconJob {
     async fn run_with(
         &self,
         resolver: &impl Resolve,
-        certificates: Option<&CertificateLog>,
     ) -> Result<(AssetScan, Vec<Finding>), ScanError> {
-        let (scan, findings) = recon(&self.domain, &self.selectors, resolver, certificates).await?;
+        let certificates = match self.subdomains && self.known_subdomains.is_none() {
+            true => Some(CertificateLog::new().map_err(caliper_recon::ReconError::Http)?),
+            false => None,
+        };
+        let web = WebClient::new().map_err(caliper_recon::ReconError::Http)?;
+        let reach = Reach {
+            certificates: certificates.as_ref(),
+            known_subdomains: self.known_subdomains.as_deref(),
+            web: Some(&web),
+            check_takeovers: self.check_takeovers,
+            include_subdomains: self.include_subdomains,
+            lookalikes: self.lookalikes,
+        };
+        let (scan, findings) = recon_with(&self.domain, &self.selectors, resolver, reach).await?;
         let scan = AssetScan::Domain {
             name: self.domain.clone(),
             authorization: self.authorization.clone(),
@@ -416,20 +491,7 @@ impl Place {
                 }
                 Ok(audit(website.target.clone(), scan).await)
             }
-            Self::Domain(name, selectors, authorization) => {
-                let job = ReconJob {
-                    domain: name.clone(),
-                    selectors: selectors.clone(),
-                    subdomains: false,
-                    authorization: authorization.clone(),
-                    labels: Labels {
-                        client: String::new(),
-                        name: String::new(),
-                    },
-                    add_to_project: false,
-                };
-                job.run_with(&SystemResolver::new()?, None).await
-            }
+            Self::Domain(job) => job.run_with(&SystemResolver::new()?).await,
             Self::Network(range, ports, authorization) => {
                 let mut watch = |event| on_progress(JobProgress::Network(event));
                 let ports = ports.iter().copied();
@@ -437,7 +499,8 @@ impl Place {
                 if scan.devices.is_empty() {
                     return Err(ScanError::NoDevices);
                 }
-                let findings = caliper_network::check(*range, &scan);
+                let mut findings = caliper_network::check(*range, &scan);
+                findings.extend(caliper_auditor::stack::network_findings(&scan));
                 let scan = AssetScan::Network {
                     range: *range,
                     authorization: authorization.clone(),
@@ -455,8 +518,22 @@ mod tests {
 
     #[test]
     fn the_progress_names_only_the_sources_asked() {
-        assert!(!recon_step(false).contains("certificates"));
-        assert!(recon_step(true).contains("certificates"));
+        let job = |subdomains, include_subdomains, lookalikes| {
+            let request = ReconRequest {
+                domain: "example.com".into(),
+                subdomains,
+                include_subdomains,
+                lookalikes,
+                authorized_by: "Test".into(),
+                ..ReconRequest::default()
+            };
+            recon_step(&request.prepare().unwrap())
+        };
+        assert!(!job(false, false, false).contains("certificates"));
+        assert!(job(true, false, false).contains("certificates"));
+        assert!(!job(true, false, false).contains("visiting"));
+        assert!(job(true, true, false).contains("visiting its subdomains"));
+        assert!(job(false, false, true).contains("lookalike"));
     }
 
     /// Serves a site whose missing header can be fixed during the test.
@@ -652,5 +729,107 @@ mod tests {
             None,
             "addresses repeat between offices"
         );
+    }
+
+    /// A site with an old Apache, an open GraphQL schema, a public API
+    /// description and its settings file left public.
+    #[tokio::test]
+    async fn finds_api_exposure_old_software_and_the_chain_they_make() {
+        use axum::response::{Html, IntoResponse};
+        use axum::routing::get;
+        const HOME: &str = r#"<html><body><script src="/app.js"></script><a href="/about">About</a></body></html>"#;
+        let apache = |body: &'static str, kind: &'static str| {
+            get(move || async move {
+                (
+                    [("server", "Apache/2.4.49 (Unix)"), ("content-type", kind)],
+                    body,
+                )
+                    .into_response()
+            })
+        };
+        let site = axum::Router::new()
+            .route("/", apache(HOME, "text/html"))
+            .route("/about", apache("<p>About</p>", "text/html"))
+            .route(
+                "/app.js",
+                apache(r#"fetch("/api/orders");const g="/graphql";"#, "text/javascript"),
+            )
+            .route(
+                "/graphql",
+                apache(
+                    r#"{"data":{"__schema":{"queryType":{"name":"Query"},"types":[{"name":"Query"},{"name":"Order"}]}}}"#,
+                    "application/json",
+                ),
+            )
+            .route(
+                "/v3/api-docs",
+                apache(
+                    r#"{"openapi":"3.0.1","paths":{"/api/orders":{},"/api/users":{}}}"#,
+                    "application/json",
+                ),
+            )
+            .route(
+                "/.env",
+                apache("APP_KEY=base64:abc\nDB_PASSWORD=correct-horse\n", "text/plain"),
+            )
+            .fallback(get(|| async { Html(HOME) }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, site).await.unwrap() });
+
+        let request = crate::scan::ScanRequest {
+            url: format!("http://{address}/"),
+            authorized_by: "Test Auditor".to_owned(),
+            delay_ms: 1,
+            wordpress_lookup: false,
+            ..crate::scan::ScanRequest::default()
+        };
+        let job = Job::Website(Box::new(request.prepare().unwrap()));
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("site.caliper.json");
+        let results = job.run(&mut |_| {}).await.unwrap();
+        let project = job.save(&path, results).unwrap();
+
+        let kinds: Vec<&str> = project.findings.iter().map(Finding::kind).collect();
+        for expected in [
+            "stack.vulnerable#apache",
+            "api.graphql-introspection",
+            "api.openapi-exposed",
+            "exposure.files#env",
+        ] {
+            assert!(kinds.contains(&expected), "{expected} in {kinds:?}");
+        }
+        let apache = project
+            .findings
+            .iter()
+            .find(|finding| finding.kind() == "stack.vulnerable#apache")
+            .unwrap();
+        assert!(apache.cves().contains(&"CVE-2021-41773".to_owned()));
+        assert!(
+            project.findings.iter().all(|f| f.remediation.is_empty()),
+            "diagnosis only"
+        );
+
+        let chains = project.chains();
+        assert!(
+            chains
+                .iter()
+                .any(|chain| chain.key == "credential-exposure"),
+            "{chains:?}"
+        );
+        let saved = std::fs::read_to_string(&path).unwrap();
+        assert!(saved.contains("\"attack_chains\""));
+        assert!(
+            !saved.contains("correct-horse"),
+            "file contents are never saved"
+        );
+        let scan = project.websites[0].scan.as_ref().unwrap();
+        assert!(
+            scan.discovered
+                .routes
+                .iter()
+                .any(|route| route == "/api/orders")
+        );
+        assert_eq!(scan.discovered.graphql.len(), 1);
     }
 }

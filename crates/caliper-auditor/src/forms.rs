@@ -95,9 +95,6 @@ impl Check for FormHygieneCheck {
             f.description = "A form (including credential or POST data) targets an unencrypted \
                 `http://` endpoint, allowing on-path attackers to capture submitted payloads."
                 .into();
-            f.remediation = "Update the form `action` to an `https://` URL and enforce HTTPS \
-                across the entire application."
-                .into();
             f.cwe = Some(319);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:L/A:N");
             f.evidence = insecure_action;
@@ -114,8 +111,6 @@ impl Check for FormHygieneCheck {
                 credentials directly in the URL query string where they are stored in browser \
                 history, server access logs, proxy logs, and `Referer` headers."
                 .into();
-            f.remediation =
-                "Change the form method to `POST` and submit exclusively over HTTPS.".into();
             f.cwe = Some(598);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N");
             f.evidence = password_over_get;
@@ -132,11 +127,6 @@ impl Check for FormHygieneCheck {
                 hidden anti-CSRF token. Verify whether state-changing requests are protected by \
                 framework CSRF middleware, custom headers, or `SameSite` cookies."
                 .into();
-            f.remediation =
-                "Include a per-session or per-request unpredictable synchronizer token \
-                validated server-side on all state-changing requests, combined with `SameSite=Lax` \
-                or `Strict` session cookies."
-                    .into();
             f.cwe = Some(352);
             f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:L/A:N");
             f.evidence = missing_csrf;
@@ -202,6 +192,8 @@ mod tests {
             coverage_warnings: Vec::new(),
             tls: None,
             software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
         };
 
         let findings = FormHygieneCheck.run(&target, &snap);

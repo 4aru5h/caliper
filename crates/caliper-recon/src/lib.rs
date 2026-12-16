@@ -1,13 +1,20 @@
-//! Passive checks of a domain: who may send email as it, how its DNS is
-//! protected, and which subdomains are publicly known.
+//! Checks of a domain: who may send email as it, how its DNS is protected,
+//! which subdomains are publicly known, and whether any of them point to a
+//! service that no longer holds them.
 //!
-//! Only public sources are asked: the computer's DNS resolver, and a log of
-//! issued certificates. Nothing is sent to the domain's own servers, and the
-//! subdomains found are listed but never contacted.
+//! By default only public sources are asked: the computer's DNS resolver, and
+//! public lists of issued certificates. The one exception is the domain's
+//! MTA-STS policy, a file it publishes for every mail server to read. Visiting
+//! subdomains, and asking DNS about lookalike domains, happen only when
+//! [`Reach`] allows them. See [`web`] for every request that is sent.
 
 mod certificates;
 mod email;
+mod lookalikes;
 mod resolver;
+mod subdomains;
+mod takeover;
+mod web;
 
 use caliper_core::RecordKind;
 use caliper_core::{DnsAnswer, DnsLookup, DomainName, Evidence, Finding, Location, ReconSnapshot};
@@ -16,6 +23,7 @@ use thiserror::Error;
 
 pub use certificates::CertificateLog;
 pub use resolver::{Resolve, SystemResolver};
+pub use web::WebClient;
 
 /// Selectors that common email services use for DKIM.
 const COMMON_SELECTORS: &[&str] = &[
@@ -72,6 +80,28 @@ pub fn parse_selector(text: &str) -> Result<String, ReconError> {
     }
 }
 
+/// What a domain check may do beyond asking DNS about the domain itself.
+#[derive(Default, Clone, Copy)]
+pub struct Reach<'a> {
+    /// Look subdomains up in public lists of certificates.
+    pub certificates: Option<&'a CertificateLog>,
+    /// Use these subdomains instead, such as those of an earlier check.
+    pub known_subdomains: Option<&'a [String]>,
+    /// Fetch the domain's MTA-STS policy, and visit subdomains as allowed
+    /// below. Without it, nothing is sent to the domain's web servers.
+    pub web: Option<&'a WebClient>,
+    /// Visit subdomains whose alias points to a hosting service, to see
+    /// whether the service shows its page for an unclaimed address.
+    pub check_takeovers: bool,
+    /// Visit every subdomain found, and read its certificate.
+    pub include_subdomains: bool,
+    /// Ask DNS about a few names that look like the domain.
+    pub lookalikes: bool,
+}
+
+/// How many subdomains are visited with `include_subdomains`.
+pub const MAX_VISITED: usize = 50;
+
 /// Looks the domain up and evaluates the answers.
 ///
 /// Without `certificates`, subdomains aren't looked up.
@@ -80,6 +110,20 @@ pub async fn recon(
     selectors: &[String],
     resolver: &impl Resolve,
     certificates: Option<&CertificateLog>,
+) -> Result<(ReconSnapshot, Vec<Finding>), ReconError> {
+    let reach = Reach {
+        certificates,
+        ..Reach::default()
+    };
+    recon_with(domain, selectors, resolver, reach).await
+}
+
+/// [`recon`], doing what `reach` allows.
+pub async fn recon_with(
+    domain: &DomainName,
+    selectors: &[String],
+    resolver: &impl Resolve,
+    reach: Reach<'_>,
 ) -> Result<(ReconSnapshot, Vec<Finding>), ReconError> {
     let started_at = Utc::now();
     let mut questions = Questions {
@@ -115,11 +159,14 @@ pub async fn recon(
     }
     questions.ask(name, RecordKind::Ds).await;
     questions.follow_spf(name).await;
-    questions
+    let mta_sts = questions
         .ask(&format!("_mta-sts.{name}"), RecordKind::Txt)
         .await;
     questions
         .ask(&format!("_smtp._tls.{name}"), RecordKind::Txt)
+        .await;
+    questions
+        .ask(&email::bimi_name(name), RecordKind::Txt)
         .await;
 
     let mut dkim_selectors = Vec::new();
@@ -141,6 +188,131 @@ pub async fn recon(
     }
 
     let mut coverage_warnings = Vec::new();
+    let mut subdomains = match (reach.known_subdomains, reach.certificates) {
+        (Some(known), _) => known.to_vec(),
+        (None, None) => Vec::new(),
+        (None, Some(log)) => match log.subdomains(domain).await {
+            Ok((names, note)) => {
+                coverage_warnings.extend(note);
+                names
+            }
+            Err(warning) => {
+                coverage_warnings.push(warning);
+                Vec::new()
+            }
+        },
+    };
+    if subdomains.len() > MAX_SUBDOMAINS {
+        coverage_warnings.push(format!(
+            "Only the first {MAX_SUBDOMAINS} of {} known subdomains are listed.",
+            subdomains.len()
+        ));
+        subdomains.truncate(MAX_SUBDOMAINS);
+    }
+
+    // Where subdomains point, to find aliases left behind. DNS only.
+    let aliased: Vec<(String, RecordKind)> = subdomains
+        .iter()
+        .take(takeover::MAX_SUBDOMAINS)
+        .map(|subdomain| (subdomain.clone(), RecordKind::Cname))
+        .collect();
+    if subdomains.len() > takeover::MAX_SUBDOMAINS {
+        coverage_warnings.push(format!(
+            "Only the first {} subdomains were checked for aliases to services that no longer hold them.",
+            takeover::MAX_SUBDOMAINS
+        ));
+    }
+    questions.ask_many(aliased).await;
+    let mut hosted: Vec<(String, String, &'static takeover::Service)> = Vec::new();
+    for subdomain in subdomains.iter().take(takeover::MAX_SUBDOMAINS) {
+        let Some(DnsAnswer::Records(records)) = questions.known(subdomain, RecordKind::Cname)
+        else {
+            continue;
+        };
+        let Some(target) = takeover::alias_target(&records) else {
+            continue;
+        };
+        if let Some(service) = takeover::service_of(&target) {
+            hosted.push((subdomain.clone(), target, service));
+        }
+    }
+    let gone_targets: Vec<(String, RecordKind)> = hosted
+        .iter()
+        .filter(|(.., service)| matches!(service.sign, takeover::Sign::NoSuchName))
+        .map(|(_, target, _)| (target.clone(), RecordKind::A))
+        .collect();
+    questions.ask_many(gone_targets).await;
+
+    let mut web = Vec::new();
+    if let Some(client) = reach.web {
+        let has_policy = matches!(&mta_sts, DnsAnswer::Records(records)
+            if records.iter().any(|record| record.to_ascii_lowercase().replace(' ', "").starts_with("v=stsv1")));
+        if has_policy && let Some(url) = client.policy_url(name) {
+            web.push(client.policy(url).await);
+        }
+        if reach.check_takeovers {
+            for (subdomain, target, service) in &hosted {
+                if !matches!(service.sign, takeover::Sign::Page(_)) {
+                    continue;
+                }
+                let Some(url) = client.front_page(subdomain, false) else {
+                    continue;
+                };
+                let (mut answer, text) = client.page(url).await;
+                answer.unclaimed = takeover::unclaimed_page(target, &text).map(str::to_owned);
+                web.push(answer);
+            }
+        }
+        if reach.include_subdomains {
+            if subdomains.len() > MAX_VISITED {
+                coverage_warnings.push(format!(
+                    "Only the first {MAX_VISITED} subdomains were visited."
+                ));
+            }
+            for subdomain in subdomains.iter().take(MAX_VISITED) {
+                let Some(secure) = client.front_page(subdomain, true) else {
+                    continue;
+                };
+                let (answer, _) = client.page(secure).await;
+                let reached = answer.answered();
+                web.push(answer);
+                if !reached && let Some(plain) = client.front_page(subdomain, false) {
+                    let already = web.iter().any(|known| known.url == plain);
+                    if !already {
+                        web.push(client.page(plain).await.0);
+                    }
+                }
+            }
+        }
+    }
+    let unconfirmed = hosted
+        .iter()
+        .filter(|(.., service)| matches!(service.sign, takeover::Sign::Page(_)))
+        .count();
+    if unconfirmed > 0 && !(reach.check_takeovers && reach.web.is_some()) {
+        let noun = if unconfirmed == 1 {
+            "subdomain points"
+        } else {
+            "subdomains point"
+        };
+        coverage_warnings.push(format!(
+            "{unconfirmed} {noun} to hosting services where an unclaimed address can only be confirmed by visiting it, which this check didn't do."
+        ));
+    }
+
+    if reach.lookalikes {
+        let candidates = lookalikes::candidates(domain);
+        let mut asked: Vec<(String, RecordKind)> = lookalikes::endings(&candidates)
+            .iter()
+            .map(|ending| (lookalikes::wildcard_probe(ending), RecordKind::A))
+            .collect();
+        for candidate in &candidates {
+            asked.push((candidate.clone(), RecordKind::A));
+            asked.push((candidate.clone(), RecordKind::Mx));
+        }
+        questions.ask_many(asked).await;
+    }
+
     let unanswered = questions
         .lookups
         .iter()
@@ -152,30 +324,20 @@ pub async fn recon(
         } else {
             "questions"
         };
-        coverage_warnings.push(format!(
-            "The DNS server didn't answer {unanswered} {noun}, so some checks may be incomplete."
-        ));
+        coverage_warnings.insert(
+            0,
+            format!(
+                "The DNS server didn't answer {unanswered} {noun}, so some checks may be incomplete."
+            ),
+        );
     }
     if dkim_selectors.is_empty() {
-        coverage_warnings.push(
+        coverage_warnings.insert(
+            usize::from(unanswered > 0),
             "No DKIM signing key was found under the names that common email services use. \
              This doesn't show that email is unsigned, as the key can have any name."
                 .to_owned(),
         );
-    }
-    let mut subdomains = match certificates {
-        None => Vec::new(),
-        Some(log) => log.subdomains(domain).await.unwrap_or_else(|warning| {
-            coverage_warnings.push(warning);
-            Vec::new()
-        }),
-    };
-    if subdomains.len() > MAX_SUBDOMAINS {
-        coverage_warnings.push(format!(
-            "Only the first {MAX_SUBDOMAINS} of {} known subdomains are listed.",
-            subdomains.len()
-        ));
-        subdomains.truncate(MAX_SUBDOMAINS);
     }
 
     let mut snapshot = ReconSnapshot {
@@ -186,6 +348,7 @@ pub async fn recon(
         subdomains,
         inconclusive: Vec::new(),
         coverage_warnings,
+        web,
     };
     let (findings, inconclusive) = evaluate(domain, &snapshot);
     snapshot.inconclusive = inconclusive;
@@ -198,12 +361,17 @@ fn evaluate(domain: &DomainName, scan: &ReconSnapshot) -> (Vec<Finding>, Vec<Str
     let answers = Answers(&scan.lookups);
     let mut findings = Vec::new();
     let mut inconclusive = Vec::new();
-    let checks: [(&str, Verdict); 7] = [
+    let checks: [(&str, Verdict); 9] = [
         (email::SPF, email::check_spf(domain, &answers)),
         (email::DMARC, email::check_dmarc(domain, &answers)),
         (email::DKIM, email::check_dkim(domain, &answers)),
         (email::MTA_STS, email::check_mta_sts(domain, &answers)),
+        (
+            email::MTA_STS_POLICY,
+            email::check_mta_sts_policy(domain, &answers, &scan.web),
+        ),
         (email::TLSRPT, email::check_tlsrpt(domain, &answers)),
+        (email::BIMI, email::check_bimi(domain, &answers)),
         (CAA, check_caa(domain, &answers)),
         (DNSSEC, check_dnssec(domain, &answers)),
     ];
@@ -213,6 +381,17 @@ fn evaluate(domain: &DomainName, scan: &ReconSnapshot) -> (Vec<Finding>, Vec<Str
             Err(Unanswered) => inconclusive.push(check.to_owned()),
         }
     }
+    // These look only where they asked, so a missing answer leaves their
+    // findings unchecked rather than gone.
+    findings.extend(takeover::check(
+        domain,
+        &scan.subdomains,
+        &answers,
+        &scan.web,
+    ));
+    let candidates = lookalikes::candidates(domain);
+    findings.extend(lookalikes::check(domain, &candidates, &answers));
+    findings.extend(subdomains::check(domain, &scan.web, scan.started_at));
     (findings, inconclusive)
 }
 
@@ -249,7 +428,6 @@ fn check_caa(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
     }
     let mut finding = Finding::automated(CAA, None, "No CAA Record");
     finding.description = "The domain has no CAA record, so any certificate authority may issue a certificate for it.".into();
-    finding.remediation = "Add a CAA record that names the certificate authorities you use, for example `0 issue \"letsencrypt.org\"`. List all of them, including those used by your hosting or CDN provider, or renewals will fail.".into();
     finding.references = vec!["https://www.rfc-editor.org/rfc/rfc8659".into()];
     finding.evidence = vec![seen(
         domain.as_str(),
@@ -272,7 +450,6 @@ fn check_dnssec(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
     finding.description =
         "The domain has no DS record, so resolvers can't check that its DNS answers are genuine."
             .into();
-    finding.remediation = "Turn on DNSSEC with your DNS provider, then add the DS record it gives you at your domain registrar. Follow the provider's steps in order, as a wrong DS record takes the domain offline.".into();
     finding.references = vec!["https://www.rfc-editor.org/rfc/rfc9364".into()];
     finding.evidence = vec![seen(name, RecordKind::Ds, "There is no DS record")];
     Ok(vec![finding])
@@ -314,6 +491,36 @@ impl<R: Resolve> Questions<'_, R> {
             answer: answer.clone(),
         });
         answer
+    }
+
+    /// Looks names up ten at a time, skipping those asked before.
+    async fn ask_many(&mut self, wanted: Vec<(String, RecordKind)>) {
+        let mut wanted: Vec<(String, RecordKind)> = wanted
+            .into_iter()
+            .filter(|(name, kind)| self.known(name, *kind).is_none())
+            .collect();
+        wanted.dedup();
+        for batch in wanted.chunks(10) {
+            let lookups = batch
+                .iter()
+                .map(|(name, kind)| self.resolver.lookup(name, *kind));
+            let answers = futures_util::future::join_all(lookups).await;
+            for ((name, kind), answer) in batch.iter().zip(answers) {
+                self.lookups.push(DnsLookup {
+                    name: name.clone(),
+                    kind: *kind,
+                    answer,
+                });
+            }
+        }
+    }
+
+    /// The answer to a question asked before.
+    fn known(&self, name: &str, kind: RecordKind) -> Option<DnsAnswer> {
+        self.lookups
+            .iter()
+            .find(|lookup| lookup.name == name && lookup.kind == kind)
+            .map(|lookup| lookup.answer.clone())
     }
 
     async fn follow_spf(&mut self, name: &str) {

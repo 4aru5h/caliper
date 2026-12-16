@@ -2,15 +2,21 @@
 //!
 //! Every check operates purely on a captured [`caliper_core::ScanSnapshot`] and
 //! never issues network requests. The WordPress checks also read a local copy
-//! of published vulnerabilities, if one is installed.
+//! of published vulnerabilities, if one is installed, and [`kev`] reads CISA's
+//! catalog of vulnerabilities that are exploited in real attacks.
 
+pub mod api;
+pub mod cloud;
 pub mod cookies;
 pub mod cors;
+pub mod emails;
 pub mod exposure;
 pub mod forms;
 pub mod headers;
+pub mod kev;
 pub mod libraries;
 pub mod scripts;
+pub mod stack;
 pub mod subresources;
 pub mod tls;
 pub mod uploads;
@@ -47,6 +53,13 @@ pub fn default_checks() -> Vec<Box<dyn Check>> {
         Box::new(wordpress::WithdrawnSoftwareCheck),
         Box::new(wordpress::UserListCheck),
         Box::new(wordpress::XmlRpcCheck),
+        Box::new(api::OpenApiExposureCheck),
+        Box::new(api::GraphqlIntrospectionCheck),
+        Box::new(cloud::FirebaseOpenCheck),
+        Box::new(cloud::BucketListingCheck),
+        Box::new(cloud::SupabaseServiceRoleCheck),
+        Box::new(emails::EmailAddressCheck),
+        Box::new(stack::StackVulnerabilityCheck),
     ]
 }
 

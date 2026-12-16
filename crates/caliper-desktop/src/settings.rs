@@ -1,7 +1,8 @@
-//! Settings: where projects go, and the WordPress vulnerability data.
+//! Settings: where projects go, and the vulnerability data findings are matched against.
 
 use std::path::PathBuf;
 
+use caliper_engine::kev_data;
 use caliper_engine::wordpress_data::{self, Installed, KEY_PAGE};
 use eframe::egui::{self, RichText};
 
@@ -15,11 +16,13 @@ pub struct SettingsView {
     key: String,
     pending: Option<Pending<Result<Installed, String>>>,
     result: Option<Result<Installed, String>>,
+    kev_pending: Option<Pending<Result<kev_data::Installed, String>>>,
+    kev_result: Option<Result<kev_data::Installed, String>>,
 }
 
 impl SettingsView {
     pub fn is_busy(&self) -> bool {
-        self.pending.is_some()
+        self.pending.is_some() || self.kev_pending.is_some()
     }
 
     pub fn poll(&mut self) {
@@ -27,6 +30,10 @@ impl SettingsView {
             self.result = Some(result);
             self.pending = None;
             self.key.clear();
+        }
+        if let Some(result) = self.kev_pending.as_ref().and_then(Pending::poll) {
+            self.kev_result = Some(result);
+            self.kev_pending = None;
         }
     }
 }
@@ -149,6 +156,95 @@ impl App {
                         RichText::new(format!(
                             "Installed {}. Recheck or scan again to use them.",
                             theme::count(installed.advisories, "vulnerability", "vulnerabilities")
+                        ))
+                        .color(theme::GOOD),
+                    );
+                }
+                Some(Err(error)) => {
+                    ui.label(RichText::new(error).color(theme::BAD));
+                }
+                None => {}
+            }
+        });
+        ui.add_space(14.0);
+
+        theme::section(
+            ui,
+            "Exploited vulnerabilities",
+            "CISA's Known Exploited Vulnerabilities catalog lists the CVEs used in real attacks. Findings with one of them are marked as actively exploited. It is public and needs no key.",
+        );
+        theme::card(ui, |ui| {
+            match kev_data::status() {
+                Some(installed) => {
+                    let when = installed
+                        .updated
+                        .map(|at| {
+                            at.with_timezone(&chrono::Local)
+                                .format("%-d %b %Y")
+                                .to_string()
+                        })
+                        .unwrap_or_else(|| "an unknown date".to_owned());
+                    ui.label(format!(
+                        "Installed: {}, updated {when}.",
+                        theme::count(
+                            installed.vulnerabilities,
+                            "vulnerability",
+                            "vulnerabilities"
+                        )
+                    ));
+                }
+                None => {
+                    ui.label(
+                        RichText::new("Not installed. CVEs in findings aren't checked against it.")
+                            .color(theme::WARN),
+                    );
+                }
+            }
+            let busy = self.settings.kev_pending.is_some();
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(!busy, theme::primary("Download from CISA"))
+                    .clicked()
+                {
+                    self.settings.kev_pending =
+                        Some(Pending::future(&self.runtime, ui.ctx(), async move {
+                            kev_data::download()
+                                .await
+                                .map_err(|error| error.to_string())
+                        }));
+                    self.settings.kev_result = None;
+                }
+                if ui
+                    .add_enabled(!busy, egui::Button::new("Import a file…"))
+                    .on_hover_text(
+                        "known_exploited_vulnerabilities.json, downloaded some other way",
+                    )
+                    .clicked()
+                    && let Some(path) = rfd::FileDialog::new()
+                        .add_filter("JSON", &["json"])
+                        .pick_file()
+                {
+                    let path: PathBuf = path;
+                    self.settings.kev_pending =
+                        Some(Pending::blocking(&self.runtime, ui.ctx(), move || {
+                            kev_data::import(&path).map_err(|error| error.to_string())
+                        }));
+                    self.settings.kev_result = None;
+                }
+                if busy {
+                    ui.spinner();
+                }
+            });
+            match &self.settings.kev_result {
+                Some(Ok(installed)) => {
+                    ui.label(
+                        RichText::new(format!(
+                            "Installed {}. Recheck or scan again to mark findings.",
+                            theme::count(
+                                installed.vulnerabilities,
+                                "vulnerability",
+                                "vulnerabilities"
+                            )
                         ))
                         .color(theme::GOOD),
                     );
