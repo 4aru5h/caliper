@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sage" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crucible — Security audits, remediation &amp; ongoing protection for businesses</title>
+<meta name="description" content="Crucible audits your website, email domain and office network, explains every risk in plain English, fixes what is exposed, and keeps your team protected every month — powered by Caliper, our source-available Rust engine.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Crucible — Security audits &amp; protection for businesses">
+<meta property="og:description" content="Free initial security audit of your website and email domain, one-time remediation, and monthly protection with employee phishing check-ins — powered by Caliper, our source-available Rust engine.">
+<meta property="og:image" content="https://crucible.4aru5h.in/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#dfdedb">
+<link rel="canonical" href="https://crucible.4aru5h.in/">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #dfdedb; --p-surface: #d3d2ce; --p-ink: #26251e; --p-muted: #5a5850;
+  --p-accent: #2456d6; --p-accent-ink: #ffffff; --p-action: #2456d6; --p-action-ink: #ffffff;
+  --p-inv-bg: #26251e; --p-inv-surface: #313029; --p-inv-ink: #dfdedb; --p-inv-muted: #9e9d99;
+  --p-inv-accent: #dfdedb; --p-inv-accent-ink: #26251e; --p-inv-action: #dfdedb; --p-inv-action-ink: #26251e;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/doc/fragment.css">
+<link rel="stylesheet" href="assets/ui/checklist/fragment.css">
+<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+<link rel="stylesheet" href="assets/ui/stat/fragment.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<link rel="stylesheet" href="assets/moments/liquid-type/moment.css">
+<link rel="stylesheet" href="assets/moments/word-highlight/moment.css">
+<script src="assets/init.js"></script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/liquid-type/moment.js">
+<link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
+<style>
+  /* tight editorial vertical rhythm across PC & mobile (override system.css 100vh/200vh locks) */
+  .hero, .section, .section.statement, .section.g2, .footer { height: auto !important; min-height: 0 !important; }
+  .section { padding-block: clamp(56px, 6vw, 88px) !important; }
+  .section.statement { padding-block: clamp(64px, 7vw, 104px) !important; }
+  .footer { padding-top: clamp(56px, 6vw, 88px) !important; }
+
+  /* hero: crisp 2-line headline + terminal visible above the fold on laptops */
+  .hero--centred { padding-top: calc(var(--nav-h, 64px) + clamp(24px, 3vw, 40px)) !important; padding-bottom: clamp(40px, 5vw, 64px) !important; }
+  .hero--centred .hero__c { gap: 16px; }
+  .hero--centred h1 { max-width: 17ch; font-size: clamp(2.1rem, 4.4vw, 3.5rem); line-height: 1.06; }
+  .hero--centred .hero__lead { max-width: 58ch; }
+  .hero--centred .hero__window { margin-top: clamp(24px, 3vw, 36px); height: 320px !important; min-height: 320px; }
+  .hero--centred .hero__window > .ly-piece { width: min(640px, calc(100% - 2 * var(--s-6))); }
+  .hero--centred .ly-piece > .ui-term { width: 100%; }
+
+  /* findings split-pane: full-width table + zero-overlap evidence callout */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); height: auto !important; min-height: 0 !important; flex: none !important; }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .app > .app__pane--list::after { content: ""; position: absolute; inset: auto 0 0 0; height: 48px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  .app > .app__pane--open { display: flex; flex-direction: column; justify-content: center; overflow: visible; }
+  .app > .app__pane--open::after { display: none; }
+  .app .ui-doc { padding: 24px; display: flex; flex-direction: column; gap: 14px; height: auto !important; width: 100%; }
+  .app .ui-doc__page { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 20px; }
+  .app .ui-doc__text { font-family: var(--font-mono); font-size: 12.5px; overflow-wrap: anywhere; word-break: break-word; }
+  .app .ui-doc__note { position: static !important; inset: auto !important; width: 100% !important; max-width: none !important; transform: none !important; margin: 0 !important; }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 280px; }
+    .app .ui-win__side { display: none; }
+    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+
+  /* checks 2x2 grid: tight row spacing, centered widgets, no strikethrough on passed checks */
+  #checks .group { margin-bottom: var(--s-7, 32px) !important; }
+  #checks .panel { --p-h: 320px; height: var(--p-h); }
+  #checks .panel .stage { display: flex !important; align-items: center; justify-content: center; padding: 24px; }
+  #checks .panel .stage::after { display: none; }
+  #checks .panel .at-rise, #checks .panel .at-corner { position: static !important; inset: auto !important; transform: none !important; width: 100%; max-width: 380px; margin: 0 auto; }
+  #checks .ui-check.is-done .ui-check__label { text-decoration: none !important; opacity: 1 !important; color: var(--u-ink, inherit); }
+
+  /* mobile-native platform polish */
+  html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  a, button { touch-action: manipulation; }
+  .btn, .nav__toggle, .pill { user-select: none; -webkit-user-select: none; }
+  .btn:active, .nav__toggle:active { transform: scale(0.98); }
+  .nav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .footer { padding-bottom: max(var(--s-8, 32px), env(safe-area-inset-bottom)); }
+
+  @media (max-width: 639px) {
+    .section, .section.statement { padding-block: 48px; }
+    .hero--centred { padding-top: calc(var(--nav-h, 56px) + 24px); padding-bottom: 40px; }
+    .hero--centred .hero__window { min-height: 268px; }
+    .hero--centred .hero__window > .ly-piece { width: calc(100% - 24px); }
+    .nav__actions .btn { padding-inline: 12px; font-size: 13px; min-height: 40px; }
+    .btn-row .btn, .closing__cta .btn { min-height: 48px; }
+    .app .ui-doc { padding: 14px; gap: 12px; }
+    .app .ui-doc__page { padding: 16px; }
+    .app .ui-doc__text { font-size: 12px; }
+    #checks .panel { --p-h: auto; min-height: 260px; }
+    #checks .panel .stage { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<!-- type: software (Caliper, a security audit tool sold with a free initial audit)
+     deal: hero centred, nav nav-centre (dealt nav-cards; no photographs for its cards), close close-word, footer footer-columns,
+           rhythm space, buttons tonal, mark initial, palette stone-blueprint, type host, ground sage
+     effect: grain-gradient in the hero frame; card ground gradient-mesh (one seed per panel)
+     moments: liquid-type (#evidence, its own statement section), word-highlight (#promise, its own statement section) -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark mark--initial" aria-hidden="true">C</span>Crucible</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#findings">Our engine</a></div>
+      <div class="nav__item"><a class="nav__link" href="#checks">What we audit</a></div>
+      <div class="nav__item"><a class="nav__link" href="#audits">How we work</a></div>
+      <div class="nav__item"><a class="nav__link" href="#questions">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="https://github.com/4aru5h/caliper">Caliper on GitHub</a>
+      <a class="btn btn--primary" href="mailto:root@4aru5h.in?subject=Free%20security%20audit&amp;body=Business%20name%3A%0AWebsite%3A%0AYour%20name%20and%20role%3A%0ABest%20time%20to%20talk%3A">Book a free audit</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__c">
+        <a class="pill" href="https://github.com/4aru5h/caliper"><span>Powered by Caliper</span><span class="muted">Inspect our Rust engine</span></a>
+        <h1 id="hero-h">Security audits and protection for businesses</h1>
+        <p class="hero__lead">We audit your website, email domain and office network the way an attacker sees them, walk you through every risk in plain English, fix what is exposed, and keep your team sharp against phishing every month.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="mailto:root@4aru5h.in?subject=Free%20security%20audit&amp;body=Business%20name%3A%0AWebsite%3A%0AYour%20name%20and%20role%3A%0ABest%20time%20to%20talk%3A">Book a free audit<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="#audits">How we work</a>
+        </div>
+      </div>
+      <div class="hero__window" data-fx="grain-gradient" data-fx-seed="7" role="img" aria-label="Caliper scanning a test site in a terminal and listing four findings, the worst a WordPress plugin at CVSS 9.8">
+        <div class="ly-piece" aria-hidden="true">
+          <div class="ui ui-panel ui-term" data-ui="terminal-run" data-ui-loop>
+            <div class="ui-term__head">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-term__title">caliper</span>
+              <span class="ui-meta">zsh</span>
+              <span class="ui-spacer"></span>
+            </div>
+            <div class="ui-term__screen" data-term-screen>
+              <div class="ui-term__track" data-term-track>
+                <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/<span class="ui-term__up">audits/</span>harborlane</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>caliper audit harborlane.example</span></div>
+                <div class="ui-term__ln ui-term__meter" data-term-out data-term-meter><span class="ui-term__bar" style="--p:1"><i></i></span><span class="ui-term__count" data-term-count>4 of 32 findings</span></div>
+                <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">contact-form-7 5.3.1</span><span class="ui-term__n">critical</span><span class="ui-term__t">9.8</span></div>
+                <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">/.env served as text</span><span class="ui-term__n">critical</span><span class="ui-term__t">9.1</span></div>
+                <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">/wp-config.php.bak</span><span class="ui-term__n">critical</span><span class="ui-term__t">9.1</span></div>
+                <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">/.git/HEAD</span><span class="ui-term__n">high</span><span class="ui-term__t">7.5</span></div>
+                <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
+                <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Findings</span><span class="ui-term__val">32 open</span><span class="ui-term__dim">(4 critical)</span></div>
+                <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Requests</span><span class="ui-term__val">40 sent</span><span class="ui-term__dim">(0 forms)</span></div>
+                <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Saved</b><span class="ui-term__dim">in 17.0s</span></div>
+                <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~/<span class="ui-term__up">audits/</span>harborlane</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="findings" aria-labelledby="findings-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 id="findings-h" class="span-5">Built on our own engine, not a black box</h2>
+        <div class="span-6 start-7 stack-4">
+          <p class="muted">Most security firms run generic scanners and hand you a 90-page dump. We built Caliper in Rust so every finding comes with a CVSS 3.1 score, plain-English business impact and exact proof — and anyone can inspect how it works on GitHub.</p>
+          <a class="link" href="https://github.com/4aru5h/caliper">Inspect the Caliper engine on GitHub</a>
+        </div>
+      </div>
+      <div class="ui app fill" role="img" aria-label="Caliper Desktop: the findings of a test site by severity, beside the open finding, a public settings file whose database password and Stripe key are marked" data-ui-pause-host>
+        <div class="app__pane app__pane--list">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="New" data-work="Rechecking" data-done="Confirmed">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb">Caliper <i>/</i> <b>Harbor Lane Bakery</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on">Critical<em>4</em></span>
+                <span class="ui-win__nav">High<em>4</em></span>
+                <span class="ui-win__nav">Medium<em>13</em></span>
+                <span class="ui-win__nav">Low<em>3</em></span>
+                <span class="ui-win__label">Assets</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Website</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Email</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Severity</span><span>Finding</span><span>Status</span><span>Score</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">CR</span><span class="ui-win__who">WordPress plugin with known holes</span><span class="ui-win__sub">contact-form-7 5.3.1 · readme.txt</span><span class="ui-win__st" data-st>New</span><span class="ui-win__age">9.8</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">CR</span><span class="ui-win__who">Settings file is public</span><span class="ui-win__sub">/.env · 8 settings</span><span class="ui-win__st" data-st>New</span><span class="ui-win__age">9.1</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">CR</span><span class="ui-win__who">WordPress settings copy is public</span><span class="ui-win__sub">/wp-config.php.bak</span><span class="ui-win__st" data-st>New</span><span class="ui-win__age">9.1</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">CR</span><span class="ui-win__who">Secret key in the site's code</span><span class="ui-win__sub">/assets/js/app.js · sk_l…</span><span class="ui-win__st is-you" data-st>To review</span><span class="ui-win__age">9.1</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">HI</span><span class="ui-win__who">Database dump can be downloaded</span><span class="ui-win__sub">/backup.sql · MySQL dump</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">7.5</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">HI</span><span class="ui-win__who">Source code history is public</span><span class="ui-win__sub">/.git/HEAD</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">7.5</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">HI</span><span class="ui-win__who">No secure connection</span><span class="ui-win__sub">5 pages over HTTP</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">7.4</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">HI</span><span class="ui-win__who">Any site can read logged-in data</span><span class="ui-win__sub">CORS reflects the origin</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">7.1</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">ME</span><span class="ui-win__who">Old jQuery with known holes</span><span class="ui-win__sub">jquery 1.12.4</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">6.9</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">ME</span><span class="ui-win__who">Passwords sent in the address bar</span><span class="ui-win__sub">/my-account · GET form</span><span class="ui-win__st is-done" data-st>Confirmed</span><span class="ui-win__age">6.5</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open" data-ui-loop>
+          <div class="ui ui-doc" data-ui="doc">
+            <article class="ui-doc__page">
+              <div class="ui-doc__label">harborlane.example/.env · 200 · text/plain</div>
+              <div class="ui-doc__title">The site's settings file is public</div>
+              <div class="ui-doc__text">APP_ENV=production</div>
+              <div class="ui-doc__text">DB_HOST=127.0.0.1</div>
+              <div class="ui-doc__text"><mark class="ui-doc__mark is-on">DB_PASSWORD=••••••••••</mark></div>
+              <div class="ui-doc__text"><mark class="ui-doc__mark" data-kind="Critical · 9.1" data-msg="A live payment key can be copied from this file." data-where="Also in /assets/js/app.js">STRIPE_SECRET_KEY=sk_l••••••</mark></div>
+              <div class="ui-doc__text">MAIL_PASSWORD=••••••••••</div>
+              <div class="ui-doc__text">CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N</div>
+              <div class="ui-doc__text">Values are masked. Caliper keeps only the names.</div>
+            </article>
+            <aside class="ui-doc__note ui-panel is-on" aria-live="polite">
+              <div class="ui-doc__kind"><span class="ui-doc__dot"></span><span data-doc-kind>Critical · 9.1</span></div>
+              <div class="ui-doc__msg" data-doc-msg>Anyone can read the database password and use it.</div>
+              <div class="ui-doc__where" data-doc-where>Seen at /.env, 16 Dec 2026</div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement" id="evidence" aria-labelledby="evidence-h">
+    <div class="wrap">
+      <div data-moment="liquid-type" class="section-head" style="max-width:none">
+        <h2 id="evidence-h" class="mo-lt__type">Diagnosis first. Proof for every risk.</h2>
+        <p class="t-lead">Before you spend anything on fixes, we show you the exact exposed file, misconfigured email record or open port — so you and your developers can verify it in a minute.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="checks" aria-labelledby="checks-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="checks-h">What we audit. <span class="muted">Your website, email domain and office network — not just one piece.</span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>Can someone spoof your company email?</h3>
+            <p>We audit your public SPF, DMARC and DKIM records to see if scammers can send fake invoices or phishing emails pretending to be you.</p>
+            <div class="panel" data-fx="gradient-mesh" data-fx-seed="21" data-fx-params='{"drift":0}' data-fx-palette='{"bg":"#cdd6c6","surface":"#dce3d6","ink":"#262d24","accent":"#6c8e63"}'>
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:340px;--ax:max(24px, 50% - 170px);--ay:40px;--ay-sm:24px" data-ui-loop>
+                <div class="ui ui-panel ui-checks" data-ui="checklist">
+                  <div class="ui-checks__head">
+                    <div class="ui-title">harborlane.example email</div>
+                    <span class="ui-spacer"></span>
+                    <div class="ui-meta" data-checks-count>2 of 5 read</div>
+                  </div>
+                  <div class="ui-checks__bar"><i data-checks-bar style="--k:0.4"></i></div>
+                  <ul class="ui-checks__list">
+                    <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">SPF record lists your senders</span></li>
+                    <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">DMARC policy is read</span></li>
+                    <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">DKIM key length</span></li>
+                    <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">CAA record</span></li>
+                    <li class="ui-check"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">DNSSEC signatures</span></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+          <article class="card card--row card--open span-6 m-nolift">
+            <h3>What is exposed on your office network?</h3>
+            <p>With your permission, we inventory your office range for exposed remote desktops, databases and unencrypted admin logins.</p>
+            <div class="panel" data-fx="gradient-mesh" data-fx-seed="34" data-fx-params='{"drift":0}' data-fx-palette='{"bg":"#d9ccb7","surface":"#e9e0d2","ink":"#2a2622","accent":"#a8794a"}'>
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:32px;--ay:calc(100% - 180px);--ay-sm:calc(100% - 180px)">
+                <div class="ui ui-notify" data-ui="notify">
+                  <ul class="ui-notify__list" data-notify-list>
+                    <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="8" rx="1"/><path d="M6 13.5h4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Remote Desktop answers<time>now</time></span><span class="ui-note__body">192.168.1.20 on port 3389</span></span></li>
+                    <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="1.8"/><path d="M3 4v8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Database open on the network<time>1m</time></span><span class="ui-note__body">192.168.1.12, MySQL 5.7</span></span></li>
+                    <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Printer login without HTTPS<time>2m</time></span><span class="ui-note__body">192.168.1.40 on port 80</span></span></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-6 m-nolift">
+          <h3>One clear report, scored to industry standards</h3>
+          <p>Our Caliper engine turns website, DNS and network checks into an executive summary and technical breakdown, every finding scored with CVSS 3.1.</p>
+          <div class="panel">
+            <div class="dg" data-diagram><script type="application/json">{"layout": "lanes", "alt": "One authorized scan goes to Caliper, which reports on the website, the email domain and the office network.", "input": {"label": "Authorized scan", "icon": "ui:shield-check", "sub": "Owner's permission"}, "core": {"label": "Caliper", "icon": "text:C"}, "lanes": [{"label": "Website", "icon": "ui:globe", "done": true, "sub": "32 findings"}, {"label": "Email and DNS", "icon": "ui:mail", "done": true, "sub": "SPF, DMARC, DKIM"}, {"label": "Office network", "icon": "ui:router", "done": true, "sub": "Ports and services"}]}</script></div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-6 m-nolift">
+          <h3>Month-over-month proof you stay secure</h3>
+          <p>On our monthly retainer, every recheck compares against last month — proving past fixes held and catching new regressions early.</p>
+          <div class="panel" data-fx="gradient-mesh" data-fx-seed="55" data-fx-params='{"drift":0}' data-fx-palette='{"bg":"#c6d3df","surface":"#d6e0e9","ink":"#25303a","accent":"#3f6a92"}'>
+            <div class="stage stage--fade-b"><div class="at-corner" style="--ax:32px;--ay:40px">
+              <div class="ui ui-panel ui-stat" data-ui="stat" data-from="32" data-to="6" data-values="32,32,30,30,27,24,24,19,15,12,12,9,8,6" data-prev="32,32,32,32,32,32,32,32,32,32,32,32,32,32">
+                <div class="ui-stat__head">
+                  <div class="ui-stat__top">
+                    <span class="ui-stat__label">Open findings</span>
+                    <span class="ui-stat__range">Last 14 days<svg class="ui-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg></span>
+                  </div>
+                  <div class="ui-stat__line">
+                    <span class="ui-stat__num" data-stat-num>6</span>
+                    <span class="ui-chip ui-chip--plain ui-stat__delta"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v7M3 6.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>26 fixed</span>
+                    <span class="ui-stat__sub">since the first audit</span>
+                  </div>
+                </div>
+                <div class="ui-stat__chart">
+                  <svg class="ui-stat__svg" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ui-stat__grid" d="M0 30.5H400M0 60.5H400M0 90.5H400"/>
+                    <path class="ui-stat__cover" fill-rule="evenodd" d=""/>
+                    <g class="ui-stat__bars"></g>
+                  </svg>
+                  <div class="ui-stat__axis" aria-hidden="true"><span>Dec 2</span><span>Dec 9</span><span>Today</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement" id="promise" data-moment="word-highlight" aria-label="How we operate">
+    <div class="wrap">
+      <p class="t-label">How we operate</p>
+      <p class="mo-wh__text">Every audit is strictly non-destructive and runs only with <strong>written permission</strong>. We never send exploits, guess passwords or disrupt live operations — we show you what an attacker already sees.</p>
+    </div>
+  </section>
+
+  <section class="section" id="audits" aria-labelledby="audits-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <h2 id="audits-h">Start with a free audit. Pay only to fix and protect.</h2>
+          <p class="t-lead">No lock-in up front. We audit your website and email domain for free and walk you through the report. From there, you can bring us in to fix every confirmed issue and stay on monthly watch.</p>
+          <ul class="rows">
+            <li><span class="rows__name">Initial security audit and report walkthrough</span><span class="rows__value">Free</span></li>
+            <li><span class="rows__name">Full remediation and verification recheck</span><span class="rows__value">One-time</span></li>
+            <li><span class="rows__name">Monthly posture report and employee phishing check-ins</span><span class="rows__value">Monthly</span></li>
+          </ul>
+          <a class="link" href="mailto:root@4aru5h.in?subject=Free%20security%20audit&amp;body=Business%20name%3A%0AWebsite%3A%0AYour%20name%20and%20role%3A%0ABest%20time%20to%20talk%3A">Book your free initial audit</a>
+        </div>
+        <div class="frame frame--split frame--lit span-6 start-7">
+          <div class="dg" data-diagram><script type="application/json">{"layout": "timeline", "alt": "How we work: written approval, free audit and walkthrough, one-time remediation, verified recheck, then monthly reports and employee phishing check-ins.", "steps": [{"label": "Written approval", "sub": "Scope locked", "icon": "ui:shield-check"}, {"label": "Audit & walkthrough", "sub": "Free", "icon": "ui:file-text"}, {"label": "We fix the issues", "sub": "One-time", "icon": "ui:wrench"}, {"label": "Verified recheck", "sub": "Proof closed", "icon": "ui:refresh-cw"}, {"label": "Monthly protection", "sub": "Reports + staff training", "icon": "ui:calendar-check"}]}</script></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="questions" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4">
+          <h2 id="questions-h">Questions</h2>
+          <p class="muted">Write in with anything the answers leave open.</p>
+          <a class="link" href="mailto:root@4aru5h.in?subject=A%20question%20about%20Crucible">Email a question</a>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>Will the audit disrupt our website or operations?</h3><p>No. Our Caliper engine sends ordinary, low-volume requests — no attack payloads, no password guessing and no form submissions. Your live site stays untouched.</p></div>
+          <div class="faq__item"><h3>Do you need our passwords or hosting access?</h3><p>Not for the free audit. We check only what is publicly visible on your website and DNS records. Access is only requested if you hire us for remediation.</p></div>
+          <div class="faq__item"><h3>Why is the first audit free?</h3><p>Seeing verified risks on your own domain is better than a sales deck. You keep the diagnostic report either way — if you want us to fix the issues and monitor them ongoing, we scope that separately.</p></div>
+          <div class="faq__item"><h3>What is included in the monthly retainer?</h3><p>Each month we re-audit your posture, deliver a one-page executive report showing what changed, and run practical cyber-threat and phishing check-ins with your employees.</p></div>
+          <div class="faq__item"><h3>Why is your Caliper engine public on GitHub?</h3><p>Transparency. You should never have to guess what a security firm is running against your business. Caliper is source-available under PolyForm Noncommercial 1.0.0 so anyone can inspect our checks.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">See what an outsider sees</h2><p class="t-lead">Send your website address. We will run a free non-destructive audit and walk you through the report.</p></div>
+        <a class="btn btn--primary" href="mailto:root@4aru5h.in?subject=Free%20security%20audit&amp;body=Business%20name%3A%0AWebsite%3A%0AYour%20name%20and%20role%3A%0ABest%20time%20to%20talk%3A">Book a free audit<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">Crucible</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark mark--initial" aria-hidden="true">C</span>Crucible</a>
+          <p class="footer__lede">Security audits, remediation and monthly protection for businesses — powered by Caliper.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>Service</h3><ul><li><a href="#audits">How we work</a></li><li><a href="#checks">What we audit</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Approach</h3><ul><li><a href="#evidence">Proof first</a></li><li><a href="#promise">Non-destructive</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Engine</h3><ul><li><a href="#findings">Why we built Caliper</a></li><li><a href="https://github.com/4aru5h/caliper">GitHub</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Contact</h3><ul><li><a href="mailto:root@4aru5h.in?subject=Free%20security%20audit">Book a free audit</a></li><li><a href="https://polyformproject.org/licenses/noncommercial/1.0.0/">Caliper licence</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Crucible · Founded by Aarush Sharma · Mumbai, India. Powered by Caliper, our source-available Rust engine (PolyForm Noncommercial 1.0.0).</span>
+        <div class="socials"></div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+</body>
+</html>
