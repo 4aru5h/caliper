@@ -4,7 +4,7 @@ use caliper_core::{Device, Evidence, Finding, Location, NetworkRange, NetworkSna
 
 use crate::{PORTS, Probe};
 
-const DATABASES: &[u16] = &[3306, 5432, 1433, 1521, 27017, 6379, 9200, 11211];
+const DATABASES: &[u16] = &[3306, 5432, 1433, 1521, 27017, 6379, 9200, 5984, 11211];
 const DEV_DASHBOARD_PORTS: &[u16] = &[3000, 5000, 8000, 8080, 8081, 8888, 9000, 9090];
 
 /// Reports what is worth attention on a scanned network.
@@ -21,6 +21,8 @@ pub fn check(range: NetworkRange, scan: &NetworkSnapshot) -> Vec<Finding> {
         remote_access(scan, public, 3389, "rdp", "Remote Desktop"),
         remote_access(scan, public, 5900, "vnc", "VNC"),
         databases(scan, public),
+        open_databases(scan, public),
+        smb_signing(scan, public),
         plain_logins(scan, public),
         expired_certificates(scan),
         outdated(scan),
@@ -258,6 +260,54 @@ fn databases(scan: &NetworkSnapshot, public: bool) -> Finding {
         cwe: Some(284),
         evidence: open(scan, DATABASES),
         ..finding("network.database", None, title.into(), Some(vector))
+    }
+}
+
+/// Search databases and document stores that answered their front page
+/// without asking for a password.
+fn open_databases(scan: &NetworkSnapshot, public: bool) -> Finding {
+    let (title, vector) = if public {
+        (
+            "Database Answers Anyone on the Internet Without a Password",
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        )
+    } else {
+        (
+            "Database Answers Without a Password",
+            "CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        )
+    };
+    let found = evidence(scan, |service| {
+        let banner = service.banner.as_deref()?;
+        banner
+            .contains("answers without a password")
+            .then(|| format!("{}: `{}`", service.name, quoted(banner)))
+    });
+    Finding {
+        description: "A search database or document store answered without asking for a password. Anyone who can reach it can read, change or delete everything in it. Automated tools find these within hours and often wipe them and leave a ransom note.".into(),
+        cwe: Some(306),
+        evidence: found,
+        ..finding("network.open-database", None, title.into(), Some(vector))
+    }
+}
+
+/// Windows file sharing that doesn't require messages to be signed.
+fn smb_signing(scan: &NetworkSnapshot, public: bool) -> Finding {
+    let vector = if public {
+        "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+    } else {
+        "CVSS:3.1/AV:A/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N"
+    };
+    let found = evidence(scan, |service| {
+        let banner = service.banner.as_deref()?;
+        (service.port == 445 && banner.contains("signing not required"))
+            .then(|| format!("Answered: `{}`", quoted(banner)))
+    });
+    Finding {
+        description: "This computer's file sharing doesn't require messages to be signed. An attacker on the network can then pass a user's login on to it (an \"NTLM relay\") and act as that user, which is a common step in taking over an office network.".into(),
+        cwe: Some(345),
+        evidence: found,
+        ..finding("network.smb-signing", None, "File Sharing Doesn't Require Signing".into(), Some(vector))
     }
 }
 

@@ -10,6 +10,9 @@ pub enum Probe {
     Http,
     /// Read the certificate, then ask for the front page.
     Https,
+    /// Ask Windows file sharing which versions it speaks and whether it
+    /// requires signing. Nothing is signed in to or opened.
+    Smb,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +35,7 @@ const fn port(number: u16, name: &'static str, probe: Probe) -> Port {
 pub const PORTS: &[Port] = &[
     port(443, "HTTPS", Probe::Https),
     port(80, "HTTP", Probe::Http),
-    port(445, "Windows file sharing", Probe::Quiet),
+    port(445, "Windows file sharing", Probe::Smb),
     port(22, "SSH", Probe::Greeting),
     port(3389, "Remote Desktop", Probe::Quiet),
     port(139, "Windows file sharing (old)", Probe::Quiet),
@@ -67,7 +70,9 @@ pub const PORTS: &[Port] = &[
     port(1521, "Oracle Database", Probe::Quiet),
     port(27017, "MongoDB", Probe::Quiet),
     port(6379, "Redis", Probe::Quiet),
-    port(9200, "Elasticsearch", Probe::Quiet),
+    port(9200, "Elasticsearch", Probe::Http),
+    port(5984, "CouchDB", Probe::Http),
+    port(5601, "Kibana", Probe::Http),
     port(11211, "Memcached", Probe::Quiet),
     port(9100, "Printer", Probe::Quiet),
     port(515, "Printer", Probe::Quiet),

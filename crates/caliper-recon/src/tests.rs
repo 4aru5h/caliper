@@ -867,3 +867,195 @@ async fn subdomains_are_visited_only_with_permission() {
         "pages aren't kept"
     );
 }
+
+/// Answers like [`FakeDns`], each after a wait that depends on the name,
+/// and counts how many questions were open at once.
+struct SlowDns {
+    inner: FakeDns,
+    /// Turns the waits around, so answers arrive in another order.
+    reversed: bool,
+    open: std::sync::atomic::AtomicUsize,
+    most: std::sync::atomic::AtomicUsize,
+}
+
+impl SlowDns {
+    fn new(inner: FakeDns, reversed: bool) -> Self {
+        Self {
+            inner,
+            reversed,
+            open: Default::default(),
+            most: Default::default(),
+        }
+    }
+}
+
+impl Resolve for SlowDns {
+    async fn lookup(&self, name: &str, kind: RecordKind) -> DnsAnswer {
+        use std::sync::atomic::Ordering;
+        let now = self.open.fetch_add(1, Ordering::SeqCst) + 1;
+        self.most.fetch_max(now, Ordering::SeqCst);
+        let spread = name.bytes().map(u64::from).sum::<u64>() % 9;
+        let wait = if self.reversed { 8 - spread } else { spread };
+        tokio::time::sleep(std::time::Duration::from_millis(wait * 3)).await;
+        self.open.fetch_sub(1, Ordering::SeqCst);
+        self.inner.lookup(name, kind).await
+    }
+}
+
+#[tokio::test]
+async fn questions_go_out_side_by_side_but_lookups_keep_one_order() {
+    use std::sync::atomic::Ordering;
+    let reach = |subdomains: &'static [String]| Reach {
+        known_subdomains: Some(subdomains),
+        lookalikes: true,
+        ..Reach::default()
+    };
+    let subdomains: &'static [String] = Box::leak(
+        (0..40)
+            .map(|i| format!("s{i}.example.com"))
+            .collect::<Vec<_>>()
+            .into_boxed_slice(),
+    );
+    let mut runs = Vec::new();
+    for reversed in [false, true] {
+        let dns = SlowDns::new(FakeDns::good(), reversed);
+        let (scan, findings) = recon_with(&domain(), &[], &dns, reach(subdomains))
+            .await
+            .unwrap();
+        let most = dns.most.load(Ordering::SeqCst);
+        assert!(most > 1, "questions overlap");
+        assert!(most <= MAX_DNS_IN_FLIGHT, "{most} at once");
+        let ids: Vec<_> = findings.into_iter().map(|finding| finding.id).collect();
+        runs.push((scan.lookups, ids, scan.dkim_selectors));
+    }
+    assert_eq!(runs[0], runs[1], "the order of answers changes nothing");
+
+    // The order a one-at-a-time check asks in.
+    let order: Vec<String> = runs[0]
+        .0
+        .iter()
+        .take(10)
+        .map(|lookup| format!("{} {}", lookup.kind, lookup.name))
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "TXT example.com",
+            "NS example.com",
+            "MX example.com",
+            "TXT _dmarc.example.com",
+            "CAA example.com",
+            "DS example.com",
+            "TXT _spf.mail.test",
+            "TXT _mta-sts.example.com",
+            "TXT _smtp._tls.example.com",
+            "TXT default._bimi.example.com",
+        ]
+    );
+    assert_eq!(runs[0].2, ["google"]);
+    // Every subdomain's alias was asked, after the domain's own records.
+    let cnames = runs[0]
+        .0
+        .iter()
+        .filter(|lookup| lookup.kind == RecordKind::Cname)
+        .count();
+    assert_eq!(cnames, 40);
+}
+
+#[tokio::test]
+async fn certificate_log_summarizes_issuers_wildcards_and_recent_issuances() {
+    let recent = (chrono::Utc::now() - chrono::Duration::days(10))
+        .format("%Y-%m-%dT%H:%M:%S")
+        .to_string();
+    let old = "2020-01-01T00:00:00";
+    let body = format!(
+        r#"[
+            {{"name_value": "*.example.com\nshop.example.com", "issuer_name": "C=US, O=Let's Encrypt, CN=R10", "not_before": "{recent}"}},
+            {{"name_value": "api.example.com", "issuer_name": "C=US, O=Google Trust Services, CN=WE1", "not_before": "{old}"}}
+        ]"#
+    );
+    let (proxy, _) = routing_proxy(vec![("certificates.test", http("200 OK", &body))]).await;
+    let log = CertificateLog::through(&proxy, "http://certificates.test/");
+    let dns = FakeDns::good();
+    let reach = Reach {
+        certificates: Some(&log),
+        ..Reach::default()
+    };
+    let (scan, _) = recon_with(&domain(), &[], &dns, reach).await.unwrap();
+    let certs = scan.certificates.expect("certificate summary populated");
+    assert_eq!(certs.issuers, ["Google Trust Services", "Let's Encrypt"]);
+    assert_eq!(certs.wildcards, ["*.example.com"]);
+    assert_eq!(certs.recent_90d, 1);
+}
+
+#[tokio::test]
+async fn spf_flags_too_many_void_lookups_and_over_broad_ranges() {
+    let mut dns = FakeDns::good();
+    dns.set(
+        "example.com",
+        RecordKind::Txt,
+        &["v=spf1 include:missing1.test include:missing2.test include:missing3.test -all"],
+    );
+    dns.answer("missing1.test", RecordKind::Txt, DnsAnswer::NoSuchName);
+    dns.answer("missing2.test", RecordKind::Txt, DnsAnswer::NoSuchName);
+    dns.answer("missing3.test", RecordKind::Txt, DnsAnswer::NoSuchName);
+    let found = ids(&dns).await;
+    assert!(
+        found.iter().any(|id| id == "email.spf#void-lookups"),
+        "got {found:?}"
+    );
+
+    let mut dns = FakeDns::good();
+    dns.set(
+        "example.com",
+        RecordKind::Txt,
+        &["v=spf1 ip4:203.0.0.0/8 -all"],
+    );
+    let found = ids(&dns).await;
+    assert!(
+        found.iter().any(|id| id == "email.spf#broad-range"),
+        "got {found:?}"
+    );
+}
+
+#[tokio::test]
+async fn ownership_verifying_dangling_cname_is_reported_as_low_dangling_not_takeover() {
+    let subdomains = vec!["cdn.example.com".to_owned()];
+    let (proxy, _) = routing_proxy(vec![(
+        "cdn.example.com",
+        http(
+            "403 Forbidden",
+            "ERROR: The request could not be satisfied. Bad request. CloudFront",
+        ),
+    )])
+    .await;
+    let web = WebClient::through(&proxy);
+    let mut dns = FakeDns::good();
+    dns.set(
+        "cdn.example.com",
+        RecordKind::Cname,
+        &["d111111abcdef8.cloudfront.net."],
+    );
+    dns.answer(
+        "_mta-sts.example.com",
+        RecordKind::Txt,
+        DnsAnswer::NoRecords,
+    );
+    let reach = Reach {
+        web: Some(&web),
+        check_takeovers: true,
+        ..reach(&subdomains)
+    };
+    let (_, findings) = recon_with(&domain(), &[], &dns, reach).await.unwrap();
+    let dangling: Vec<_> = findings
+        .iter()
+        .filter(|f| f.kind().starts_with("dns.dangling"))
+        .collect();
+    assert_eq!(dangling.len(), 1, "expected dns.dangling, got {findings:?}");
+    assert!(
+        !findings
+            .iter()
+            .any(|f| f.kind().starts_with("dns.takeover")),
+        "ownership-verifying service should not emit dns.takeover"
+    );
+}

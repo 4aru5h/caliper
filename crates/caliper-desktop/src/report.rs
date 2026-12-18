@@ -17,6 +17,7 @@ enum Style {
     Simple,
     Technical,
     Monthly,
+    Proof,
 }
 
 pub struct ReportView {
@@ -161,6 +162,7 @@ impl App {
                 (Style::Simple, "For the client", "Plain language: what each problem means for the business."),
                 (Style::Technical, "Technical", "For developers and auditors: CVSS vectors, raw telemetry and full evidence."),
                 (Style::Monthly, "Monthly, for the owner", "One page about the month: what was checked, what changed and your work."),
+                (Style::Proof, "Verification certificate", "One or two pages proving the fixes: the score before and after, every finding a later scan found fixed, and a SHA-256 digest."),
             ] {
                 ui.radio_value(&mut view.style, style, RichText::new(name).strong());
                 ui.label(theme::muted(explanation));
@@ -176,7 +178,10 @@ impl App {
                     chosen = Some(ReportFormat::Html);
                 }
                 if ui
-                    .add_enabled(!busy && view.style != Style::Monthly, egui::Button::new("SARIF…"))
+                    .add_enabled(
+                        !busy && matches!(view.style, Style::Simple | Style::Technical),
+                        egui::Button::new("SARIF…"),
+                    )
                     .on_hover_text("For code-scanning tools such as GitHub's")
                     .clicked()
                 {
@@ -221,6 +226,7 @@ impl App {
                     Style::Simple => Some(ReportKind::Simple),
                     Style::Technical => Some(ReportKind::Technical),
                     Style::Monthly => month.map(ReportKind::Owner),
+                    Style::Proof => Some(ReportKind::Proof),
                 };
                 let Some(kind) = kind else {
                     view.last = Some(Err("Write the month as 2026-12.".to_owned()));
@@ -241,6 +247,7 @@ impl App {
                     Style::Simple => "report".to_owned(),
                     Style::Technical => "technical-report".to_owned(),
                     Style::Monthly => format!("monthly-{}", view.month.trim()),
+                    Style::Proof => "verification-certificate".to_owned(),
                 };
                 let dialog = rfd::FileDialog::new()
                     .set_title("Save the report")

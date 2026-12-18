@@ -1,9 +1,12 @@
 //! Client deliverables: a simple or technical report, a monthly page for the
 //! owner, any of these as a PDF, and SARIF.
 
+mod diagram;
 mod html;
 mod owner;
 mod pdf;
+mod posture;
+mod proof;
 mod sarif;
 
 use std::cmp::Reverse;
@@ -11,9 +14,10 @@ use std::cmp::Reverse;
 use caliper_core::{AssessmentProject, Finding, Presence, Status};
 use url::Url;
 
-pub use html::{Style, logo_size, render_html};
+pub use html::{MAX_LOGO_BYTES, Style, logo_from_bytes, logo_size, render_html, svg_problem};
 pub use owner::render_owner;
 pub use pdf::{PdfError, export_pdf};
+pub use proof::{proof_digest, render_proof};
 pub use sarif::render_sarif;
 
 /// The findings a client should act on, most severe first.

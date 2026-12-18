@@ -396,7 +396,12 @@ pub fn compare_versions(left: &str, right: &str) -> std::cmp::Ordering {
 /// Asks the WordPress directory for the newest version of each piece of
 /// software, and whether it was withdrawn. Only the names of the plugins and
 /// themes are sent, never the site's address.
-pub async fn look_up_latest(software: &mut [Software], timeout: Duration, user_agent: &str) {
+pub async fn look_up_latest(
+    software: &mut [Software],
+    timeout: Duration,
+    user_agent: &str,
+    concurrency: usize,
+) {
     let Ok(client) = reqwest::Client::builder()
         .user_agent(user_agent)
         .timeout(timeout)
@@ -405,11 +410,17 @@ pub async fn look_up_latest(software: &mut [Software], timeout: Duration, user_a
         return;
     };
     let client = Arc::new(client);
+    // At most `concurrency` questions to the directory at once.
+    let permits = Arc::new(tokio::sync::Semaphore::new(crate::pool::clamp(concurrency)));
     let mut tasks = tokio::task::JoinSet::new();
     for (index, item) in software.iter().enumerate() {
         let client = client.clone();
+        let permits = permits.clone();
         let (kind, slug) = (item.kind, item.slug.clone());
-        tasks.spawn(async move { (index, directory_entry(&client, kind, &slug).await) });
+        tasks.spawn(async move {
+            let _permit = permits.acquire_owned().await.ok();
+            (index, directory_entry(&client, kind, &slug).await)
+        });
     }
     while let Some(result) = tasks.join_next().await {
         if let Ok((index, Some(entry))) = result {

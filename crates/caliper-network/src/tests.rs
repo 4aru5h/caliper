@@ -176,6 +176,7 @@ async fn services_are_identified_and_judged() {
     let (web, request) = service("", LOGIN).await;
     let (telnet, telnet_received) = service("login: ", "").await;
     let (silent, silent_received) = service("", "").await;
+    let (smb, smb_received) = service("", "").await;
     let mut watcher = Watcher::default();
     watcher.services.extend([
         (80, Some(web)),
@@ -185,7 +186,7 @@ async fn services_are_identified_and_judged() {
         (9100, Some(silent)),
         (515, Some(silent)),
         (631, Some(silent)),
-        (445, Some(silent)),
+        (445, Some(smb)),
         (22, Some(silent)),
         (443, None),
     ]);
@@ -199,7 +200,9 @@ async fn services_are_identified_and_judged() {
     assert!(
         scan.coverage_warnings
             .iter()
-            .any(|w| w.starts_with("1 service accepted"))
+            .any(|w| w.starts_with("2 services accepted")),
+        "SSH and file sharing that say nothing: {:?}",
+        scan.coverage_warnings
     );
     assert_eq!(services[1].banner.as_deref(), Some("login:"));
     assert_eq!(services[2].title.as_deref(), Some("Router `x`"));
@@ -214,6 +217,11 @@ async fn services_are_identified_and_judged() {
     // This one stands in for printers, a database and others.
     assert_eq!(*silent_received.lock().unwrap(), b"");
     assert_eq!(*telnet_received.lock().unwrap(), b"");
+    // File sharing is asked only which versions it speaks.
+    assert_eq!(
+        *smb_received.lock().unwrap(),
+        crate::inspect::smb_negotiate()
+    );
 
     let findings = check(range, &scan);
     let ids: Vec<_> = findings.iter().map(|finding| finding.id.as_str()).collect();

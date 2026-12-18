@@ -135,6 +135,7 @@ fn write_summary(
         counts.join("  ")
     )?;
 
+    write_posture(out, project, paint, width)?;
     write_chains(out, project, &findings, paint, width)?;
 
     for (index, finding) in findings.iter().enumerate() {
@@ -170,6 +171,52 @@ fn write_summary(
         for asset in project.assets() {
             write_telemetry(out, asset, paint)?;
         }
+    }
+    Ok(())
+}
+
+/// The posture score, its grade, and a bar for each of the five pillars.
+fn write_posture(
+    out: &mut String,
+    project: &AssessmentProject,
+    paint: Paint,
+    width: usize,
+) -> std::fmt::Result {
+    let Some(posture) = project.posture() else {
+        return Ok(());
+    };
+    let colour = |score: u8| match score {
+        80.. => GREEN,
+        60..=79 => YELLOW,
+        _ => RED,
+    };
+    writeln!(out)?;
+    let grade = format!("{} · {}", posture.grade, posture.grade.meaning());
+    writeln!(
+        out,
+        "{}  {}  {}",
+        paint.paint(BOLD, "Security posture"),
+        paint.paint(BOLD, &format!("{}/100", posture.score)),
+        paint.paint(colour(posture.score), &grade)
+    )?;
+    for pillar in &posture.pillars {
+        let name = format!("{:<24}", pillar.pillar.name());
+        match pillar.score {
+            Some(score) => {
+                let filled = usize::from(score).div_ceil(10).min(10);
+                let bar = format!("{}{}", "█".repeat(filled), "░".repeat(10 - filled));
+                writeln!(
+                    out,
+                    "  {name}{}  {score:>3}",
+                    paint.paint(colour(score), &bar)
+                )?;
+            }
+            None => writeln!(out, "  {name}{}", paint.paint(DIM, "not assessed"))?,
+        }
+    }
+    if let Some(cap) = &posture.cap {
+        let text = wrap(&cap.reason(), width.saturating_sub(4), 4);
+        writeln!(out, "  {} {text}", paint.paint(RED, "!"))?;
     }
     Ok(())
 }
@@ -396,6 +443,13 @@ fn write_telemetry(out: &mut String, asset: Asset<'_>, paint: Paint) -> std::fmt
                     )?;
                 }
             }
+            if scan.authenticated {
+                writeln!(
+                    out,
+                    "  {}",
+                    paint.paint(DIM, "scanned signed in (the session was not saved)")
+                )?;
+            }
             if !scan.software.is_empty() {
                 writeln!(out, "  {}", paint.paint(DIM, "software"))?;
                 for software in &scan.software {
@@ -580,6 +634,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
         let finding = Finding {
             evidence: vec![Evidence::automated(url, "Missing \u{1b}]0;x\u{7}header")],
@@ -622,6 +677,26 @@ mod tests {
         ] {
             assert!(nerd.contains(detail), "{detail}\n{nerd}");
         }
+    }
+
+    #[test]
+    fn show_gives_the_score_and_a_bar_for_each_area() {
+        let project = project();
+        let posture = project.posture().unwrap();
+        let plain = text(&project, false);
+        let line = format!(
+            "Security posture  {}/100  {} · ",
+            posture.score, posture.grade
+        );
+        assert!(plain.contains(&line), "{plain}");
+        assert!(
+            plain.contains("  Application Hardening   ██████████  "),
+            "{plain}"
+        );
+        assert!(
+            plain.contains("  Email & Brand           not assessed"),
+            "{plain}"
+        );
     }
 
     #[test]
@@ -678,6 +753,7 @@ mod tests {
                 software: Vec::new(),
                 discovered: Default::default(),
                 cloud: Vec::new(),
+                authenticated: false,
             },
             vec![],
         );

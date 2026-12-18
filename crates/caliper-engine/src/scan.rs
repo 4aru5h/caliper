@@ -40,8 +40,16 @@ pub struct ScanRequest {
     pub api_checks: bool,
     /// Also open pages in the installed browser, to see what scripts add.
     pub deep: bool,
+    /// Requests in flight at once, kept between 1 and
+    /// [`caliper_crawler::MAX_CONCURRENCY`]. The delay between requests
+    /// still applies.
+    pub concurrency: usize,
     /// Allows the site to be added to a project about other things.
     pub add_to_project: bool,
+    /// A session to scan with, sent only to in-scope HTTPS addresses. Never
+    /// read from or written to a file.
+    #[serde(skip)]
+    pub credentials: Option<caliper_crawler::Credentials>,
 }
 
 impl Default for ScanRequest {
@@ -61,7 +69,9 @@ impl Default for ScanRequest {
             wordpress_lookup: true,
             api_checks: true,
             deep: false,
+            concurrency: caliper_crawler::DEFAULT_CONCURRENCY,
             add_to_project: false,
+            credentials: None,
         }
     }
 }
@@ -109,6 +119,12 @@ pub enum ScanError {
     RecheckFailed(String),
     #[error("could not look up the server's address ({0})")]
     Resolve(String),
+    #[error(transparent)]
+    Credentials(#[from] caliper_crawler::CredentialError),
+    #[error(
+        "the session given for the scan couldn't be removed from its results, so nothing was saved"
+    )]
+    Redaction,
 }
 
 /// A checked scan, ready to run.
@@ -150,6 +166,9 @@ impl ScanRequest {
             max_pages: self.max_pages,
             delay_ms: self.delay_ms,
         };
+        if let Some(credentials) = &self.credentials {
+            credentials.check_target(&target)?;
+        }
 
         Ok(Scan {
             target,
@@ -160,6 +179,8 @@ impl ScanRequest {
                 wordpress_lookup: self.wordpress_lookup,
                 api_checks: self.api_checks,
                 deep: self.deep,
+                concurrency: self.concurrency.clamp(1, caliper_crawler::MAX_CONCURRENCY),
+                credentials: self.credentials,
                 ..CrawlOptions::default()
             },
             client: not_blank(self.client).unwrap_or(host),
@@ -172,6 +193,11 @@ impl ScanRequest {
 impl Scan {
     pub fn target(&self) -> &ScanTarget {
         &self.target
+    }
+
+    /// The session the scan carries, if any.
+    pub(crate) fn credentials(&self) -> Option<&caliper_crawler::Credentials> {
+        self.options.credentials.as_ref()
     }
 
     /// Crawls the site. Fails if nothing usable came back, as a lack of
@@ -259,8 +285,14 @@ pub fn record(
         AssetScan::Domain { name, .. } => Wanted::Domain(name),
         AssetScan::Network { range, .. } => Wanted::Network(*range),
     };
-    let mut project = existing_project(path, wanted, add_to_project)?
-        .unwrap_or_else(|| AssessmentProject::empty(labels.name, labels.client));
+    let mut project = existing_project(path, wanted, add_to_project)?.unwrap_or_else(|| {
+        let mut project = AssessmentProject::empty(labels.name, labels.client);
+        // A new project carries the agency's branding from `caliper config`.
+        if let Some(profile) = crate::profile::Profile::load() {
+            profile.apply(&mut project.report);
+        }
+        project
+    });
     project.record(scan, findings);
     project.save(path)?;
     Ok(project)

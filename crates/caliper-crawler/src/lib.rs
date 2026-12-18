@@ -5,38 +5,53 @@
 //! depth limits, 429 backoff, and rate limits.
 
 pub mod api;
+pub mod auth;
 pub mod cloud;
 pub mod deep;
 pub mod extract;
 pub mod fingerprint;
+pub mod legacy_tls;
+mod pool;
 pub mod probes;
 pub mod rate_limit;
 mod revisit;
 pub mod scope;
+pub mod soft404;
 pub mod tls;
 pub mod wordpress;
 
 use std::collections::{HashSet, VecDeque};
+use std::sync::atomic::Ordering as AtomicOrdering;
 use std::time::Duration;
 
-use caliper_core::{CrawledPage, Discovered, Header, ResourceKind, ScanSnapshot, ScanTarget};
+use caliper_core::{
+    CrawledPage, Discovered, Header, ResourceKind, ScanSnapshot, ScanTarget, Subresource,
+};
 use chrono::Utc;
 use reqwest::redirect::Policy as RedirectPolicy;
 use reqwest::{Client, Response};
+
+use crate::auth::Requester;
+pub use crate::auth::{CredentialError, Credentials};
 use thiserror::Error;
+use tokio::task::JoinHandle;
 use url::Url;
 
-use crate::extract::{extract_html, extract_source_map_url};
+use crate::extract::{HtmlExtract, extract_html, extract_source_map_url};
+use crate::pool::Shared;
+pub use crate::pool::{DEFAULT_CONCURRENCY, MAX_CONCURRENCY};
 use crate::rate_limit::RateLimiter;
 pub use crate::revisit::revisit;
 use crate::scope::{LinkDecision, classify_crawlable_link, looks_like_action_url, normalize_url};
 
-const DEFAULT_USER_AGENT: &str = "CaliperSecurityAudit/0.3 (+non-destructive-posture-check)";
+const DEFAULT_USER_AGENT: &str = "CaliperSecurityAudit/1.0 (+non-destructive-posture-check)";
 const MAX_REDIRECT_HOPS: usize = 5;
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024; // 2 MiB hard streaming cap per page/script
 const MAX_RETRY_AFTER_SECS: u64 = 15;
 /// Enough to recognize a file, and to read a version from it.
 const MAX_FILE_BYTES: usize = 256 * 1024;
+/// How much of an error page is kept, to read debug details from it.
+const MAX_ERROR_PAGE_BYTES: usize = 64 * 1024;
 /// Passive probe origin used to detect arbitrary `Origin` reflection in CORS responses.
 pub const CORS_PROBE_ORIGIN: &str = "https://caliper-cors-probe.invalid";
 
@@ -79,6 +94,14 @@ pub struct CrawlOptions {
     /// Whether to also open pages in the installed browser, to see what their
     /// scripts add. See [`deep`].
     pub deep: bool,
+    /// Requests in flight at once, from 1 to [`MAX_CONCURRENCY`]; other
+    /// values are moved into that range. Each still waits its turn from the
+    /// rate limit, so this overlaps waiting for answers without asking the
+    /// site any faster.
+    pub concurrency: usize,
+    /// A header and cookies for an authenticated scan. They are attached
+    /// only to in-scope HTTPS requests; see [`auth`].
+    pub credentials: Option<Credentials>,
 }
 
 impl Default for CrawlOptions {
@@ -95,6 +118,8 @@ impl Default for CrawlOptions {
             wordpress_lookup: true,
             api_checks: true,
             deep: false,
+            concurrency: DEFAULT_CONCURRENCY,
+            credentials: None,
         }
     }
 }
@@ -157,6 +182,8 @@ struct CoverageTracker {
     skipped_action_seen: HashSet<String>,
     /// `--deep` was asked for, but no browser was found.
     no_browser: bool,
+    /// `--deep` was asked for a signed-in scan; the browser has no session.
+    deep_signed_in: bool,
     /// Pages the browser couldn't open.
     render_failures: usize,
 }
@@ -229,6 +256,12 @@ impl CoverageTracker {
             ));
         }
 
+        if self.deep_signed_in {
+            out.push(
+                "Pages were not opened in a browser, as the browser would not carry the session given for this scan, so links and forms that only scripts add were not examined."
+                    .to_string(),
+            );
+        }
         if self.no_browser {
             out.push(
                 "Pages were not opened in a browser, as none was found (Edge, Chrome or Chromium), so links and forms that only scripts add were not examined."
@@ -293,21 +326,34 @@ fn display_path_and_query(url: &Url) -> String {
 }
 
 /// Runs a scope-locked, rate-limited async BFS crawl of `target`.
+///
+/// Up to [`CrawlOptions::concurrency`] requests are in flight at once, each
+/// still spaced by the rate limiter. Answers are taken in the order the
+/// addresses were queued, so the pages, software and everything discovered
+/// come out in the same order as a one-at-a-time crawl would give them.
 pub async fn crawl(
     target: &ScanTarget,
     options: &CrawlOptions,
     mut on_progress: Option<&mut (dyn FnMut(CrawlProgress) + Send)>,
 ) -> Result<ScanSnapshot, CrawlError> {
-    let client = http_client(options)?;
-    let limiter = limiter(target);
+    let client = requester(target, options)?;
     let max_pages = target.limits.max_pages as usize;
-    let max_requests = options
-        .max_requests
-        .unwrap_or_else(|| (max_pages.saturating_mul(3)).max(max_pages.saturating_add(50)));
+    let max_requests = options.max_requests.unwrap_or_else(|| {
+        (max_pages.saturating_mul(3))
+            .max(max_pages.saturating_add(50))
+            .saturating_add(probes::PROBES.len())
+    });
+    let concurrency = pool::clamp(options.concurrency);
+    let shared = Shared::new(client, limiter(target), max_requests, concurrency);
     let started_at = Utc::now();
 
-    // Capture TLS protocol & leaf cert metadata for HTTPS targets.
-    let tls_info = tls::probe_tls(target.base_url(), options.timeout).await;
+    // TLS protocol & leaf cert metadata for HTTPS targets. The handshakes
+    // don't wait for the crawl, nor it for them.
+    let tls_probe = {
+        let base = target.base_url().clone();
+        let timeout = options.timeout;
+        tokio::spawn(async move { tls::probe_tls(&base, timeout).await })
+    };
 
     let mut visited: HashSet<String> = HashSet::new();
     let mut queue: VecDeque<(Url, usize)> = VecDeque::new();
@@ -322,11 +368,12 @@ pub async fn crawl(
     queue.push_back((start_url.clone(), 0));
 
     let mut document_count = 0usize;
-    let mut total_requests = 0usize;
-    let mut rate_limit_hits = 0usize;
     let mut stop_crawl = false;
+    // The request limit was reached while queuing pages.
+    let mut queue_closed = false;
     let mut discovered = Discovered::default();
-    let renderer = if options.deep {
+    coverage.deep_signed_in = options.deep && options.credentials.is_some();
+    let renderer = if options.deep && options.credentials.is_none() {
         let renderer = deep::Renderer::find(&options.user_agent);
         coverage.no_browser = renderer.is_none();
         renderer
@@ -334,104 +381,71 @@ pub async fn crawl(
         None
     };
 
-    while let Some((initial_url, depth)) = queue.pop_front() {
-        if stop_crawl {
-            break;
-        }
-        if document_count >= max_pages {
-            // Count this popped URL plus everything still queued.
-            coverage.page_limit_unexamined = Some((max_pages, queue.len() + 1));
-            break;
-        }
-        if total_requests >= max_requests {
-            coverage.request_limit_hit = true;
-            break;
-        }
-
-        // Follow redirects manually so every hop is recorded and checked against `target.in_scope`
-        // and `looks_like_action_url`.
-        let mut current_url = initial_url;
-        for _hop in 0..=MAX_REDIRECT_HOPS {
-            if !target.in_scope(&current_url) || stop_crawl {
+    // Requests in flight, oldest first. Each can still give one page, so
+    // `document_count + in_flight.len()` never passes `max_pages`.
+    let mut in_flight: VecDeque<Pending> = VecDeque::new();
+    loop {
+        while !stop_crawl
+            && !queue_closed
+            && in_flight.len() < concurrency
+            && document_count + in_flight.len() < max_pages
+        {
+            let Some((url, depth)) = queue.pop_front() else {
+                break;
+            };
+            if !target.in_scope(&url) {
+                continue;
+            }
+            if !shared.budget.take() {
+                coverage.request_limit_hit = true;
+                queue.push_front((url, depth));
+                queue_closed = true;
                 break;
             }
-            if total_requests >= max_requests {
+            in_flight.push_back(Pending::start(&shared, url, depth, 0));
+        }
+        let Some(Pending {
+            url: current_url,
+            depth,
+            hops,
+            handle,
+        }) = in_flight.pop_front()
+        else {
+            break;
+        };
+        // `None`: the crawl had stopped before it was sent.
+        let Some(Some(hop)) = pool::join(handle).await else {
+            continue;
+        };
+
+        match hop {
+            Hop::Lost => {}
+            Hop::OutOfBudget => {
                 coverage.request_limit_hit = true;
                 stop_crawl = true;
-                break;
             }
-
-            limiter.acquire().await;
-            total_requests += 1;
-            let mut resp = match client.get(current_url.clone()).send().await {
-                Ok(r) => r,
-                Err(e) => {
-                    coverage.failed_pages += 1;
-                    let tls_cause = find_rustls_cause(&e);
-                    if let Some(cb) = on_progress.as_deref_mut() {
-                        cb(CrawlProgress::RequestError {
-                            url: current_url.clone(),
-                            message: tls_cause.clone().unwrap_or_else(|| e.to_string()),
-                            is_tls_error: tls_cause.is_some(),
-                        });
-                    }
-                    break;
-                }
-            };
-
-            // Respect HTTP 429 Too Many Requests + Retry-After.
-            if resp.status().as_u16() == 429 {
-                rate_limit_hits += 1;
-                let retry_after = parse_retry_after(resp.headers());
-                if rate_limit_hits >= 2 || retry_after.unwrap_or(5) > MAX_RETRY_AFTER_SECS {
-                    coverage.rate_limited_early_stop = true;
-                    pages.push(CrawledPage {
+            Hop::Failed {
+                message,
+                is_tls_error,
+            } => {
+                coverage.failed_pages += 1;
+                if let Some(cb) = on_progress.as_deref_mut() {
+                    cb(CrawlProgress::RequestError {
                         url: current_url.clone(),
-                        status: 429,
-                        kind: ResourceKind::Document,
-                        headers: collect_headers(resp.headers()),
-                        body: String::new(),
-                        title: None,
-                        forms: Vec::new(),
-                        subresources: Vec::new(),
+                        message,
+                        is_tls_error,
                     });
-                    stop_crawl = true;
-                    break;
                 }
-                let wait_secs = retry_after.unwrap_or(5).clamp(1, MAX_RETRY_AFTER_SECS);
-                tokio::time::sleep(Duration::from_secs(wait_secs)).await;
-                if total_requests >= max_requests {
-                    coverage.request_limit_hit = true;
-                    stop_crawl = true;
-                    break;
-                }
-                total_requests += 1;
-                resp = match client.get(current_url.clone()).send().await {
-                    Ok(r) => r,
-                    Err(_) => break,
-                };
             }
-
-            let status = resp.status().as_u16();
-            let headers = collect_headers(resp.headers());
-            let is_redirect = (300..400).contains(&status);
-            let location = headers
-                .iter()
-                .find(|h| h.name.eq_ignore_ascii_case("location"))
-                .map(|h| h.value.clone());
-
-            if is_redirect {
-                pages.push(CrawledPage {
-                    url: current_url.clone(),
-                    status,
-                    kind: ResourceKind::Document,
-                    headers,
-                    body: String::new(),
-                    title: None,
-                    forms: Vec::new(),
-                    subresources: Vec::new(),
-                });
-
+            Hop::SlowDown(page) => {
+                coverage.rate_limited_early_stop = true;
+                pages.push(page);
+                stop_crawl = true;
+            }
+            // Every hop is recorded and checked against `target.in_scope`
+            // and `looks_like_action_url`.
+            Hop::Redirect { page, location } => {
+                pages.push(page);
                 if let Some(loc) = location
                     && let Ok(mut next_url) = current_url.join(loc.trim())
                 {
@@ -439,229 +453,196 @@ pub async fn crawl(
                     if target.in_scope(&next_url) {
                         if looks_like_action_url(&next_url) {
                             coverage.record_skipped_action(next_url);
-                            break;
+                        } else if visited.insert(next_url.as_str().to_string())
+                            && hops < MAX_REDIRECT_HOPS
+                        {
+                            if shared.budget.take() {
+                                // Followed before anything queued after it,
+                                // as a one-at-a-time crawl would.
+                                in_flight.push_front(Pending::start(
+                                    &shared,
+                                    next_url,
+                                    depth,
+                                    hops + 1,
+                                ));
+                            } else {
+                                coverage.request_limit_hit = true;
+                                stop_crawl = true;
+                            }
                         }
-                        if !visited.insert(next_url.as_str().to_string()) {
-                            break;
-                        }
-                        current_url = next_url;
-                        continue;
                     }
                 }
-                break;
             }
+            Hop::Page {
+                mut page,
+                truncated,
+                extract,
+            } => {
+                if truncated {
+                    coverage.truncated_responses += 1;
+                }
+                if let Some(extracted) = extract {
+                    let link_base = extracted.base_url.as_ref().unwrap_or(&current_url);
+                    if depth < options.max_depth {
+                        queue_links(
+                            target,
+                            link_base,
+                            &extracted.links,
+                            depth + 1,
+                            &mut visited,
+                            &mut queue,
+                            &mut coverage,
+                        );
+                    }
+                    if options.fetch_scripts {
+                        note_scripts(
+                            target,
+                            extracted.subresources.iter().cloned(),
+                            &mut discovered_script_seen,
+                            &mut discovered_scripts,
+                        );
+                    }
+                    page.title = extracted.title;
+                    page.forms = extracted.forms;
+                    page.subresources = extracted.subresources;
+                }
+                let (status, kind) = (page.status, page.kind);
+                document_count += 1;
+                pages.push(page);
 
-            let content_type = headers
-                .iter()
-                .find(|h| h.name.eq_ignore_ascii_case("content-type"))
-                .map(|h| h.value.to_ascii_lowercase())
-                .unwrap_or_default();
+                if let Some(cb) = on_progress.as_deref_mut() {
+                    cb(CrawlProgress::PageFetched {
+                        url: current_url.clone(),
+                        status,
+                        pages_crawled: document_count,
+                        max_pages,
+                    });
+                }
 
-            let is_html = content_type.contains("text/html") || content_type.contains("xhtml");
-            let (body, truncated) = match read_capped_body(resp, MAX_BODY_BYTES).await {
-                Ok(pair) => pair,
-                Err(e) => {
-                    coverage.failed_pages += 1;
-                    let tls_cause = find_rustls_cause(&e);
+                // Open the page in the browser too, to see what its scripts add.
+                if let Some(renderer) = &renderer
+                    && kind == ResourceKind::Document
+                    && (200..300).contains(&status)
+                    && discovered.rendered.len() < deep::MAX_RENDERED
+                {
                     if let Some(cb) = on_progress.as_deref_mut() {
-                        cb(CrawlProgress::RequestError {
-                            url: current_url.clone(),
-                            message: tls_cause.clone().unwrap_or_else(|| e.to_string()),
-                            is_tls_error: tls_cause.is_some(),
-                        });
+                        cb(CrawlProgress::Step(format!(
+                            "Opening {} in the browser",
+                            display_path_and_query(&current_url)
+                        )));
                     }
-                    break;
+                    match renderer.render(&current_url).await {
+                        Ok(dom) => {
+                            let page = pages.last_mut().expect("the page was just added");
+                            let rendered = deep::merge(page, &dom);
+                            discovered.rendered.push(current_url.clone());
+                            let link_base = rendered.base_url.as_ref().unwrap_or(&current_url);
+                            if depth < options.max_depth {
+                                queue_links(
+                                    target,
+                                    link_base,
+                                    &rendered.links,
+                                    depth + 1,
+                                    &mut visited,
+                                    &mut queue,
+                                    &mut coverage,
+                                );
+                            }
+                            if options.fetch_scripts {
+                                note_scripts(
+                                    target,
+                                    rendered.subresources.into_iter(),
+                                    &mut discovered_script_seen,
+                                    &mut discovered_scripts,
+                                );
+                            }
+                        }
+                        Err(_) => coverage.render_failures += 1,
+                    }
                 }
-            };
-            if truncated {
-                coverage.truncated_responses += 1;
-            }
 
-            let (kind, title, forms, subresources) = if is_html {
-                let extracted = extract_html(&current_url, &body);
-                let link_base = extracted.base_url.as_ref().unwrap_or(&current_url);
-                if depth < options.max_depth {
-                    for raw_link in &extracted.links {
-                        match classify_crawlable_link(target, link_base, raw_link) {
-                            LinkDecision::Crawl(next_url) => {
-                                if visited.insert(next_url.as_str().to_string()) {
+                // A Next.js build lists every page, including ones nothing links to.
+                if document_count == 1
+                    && !stop_crawl
+                    && let Some(manifest) = pages.last().and_then(api::next_manifest)
+                {
+                    let mut manifest = manifest;
+                    normalize_url(&mut manifest);
+                    if target.in_scope(&manifest)
+                        && !visited.contains(manifest.as_str())
+                        && shared.budget.take()
+                    {
+                        visited.insert(manifest.as_str().to_string());
+                        shared.limiter.acquire().await;
+                        if let Some(mut page) = fetch_file(&shared.client, manifest.clone()).await
+                            && (200..300).contains(&page.status)
+                        {
+                            page.kind = ResourceKind::Script;
+                            for route in api::manifest_pages(&page.body) {
+                                if api::is_static_page(&route)
+                                    && depth < options.max_depth
+                                    && let LinkDecision::Crawl(next_url) =
+                                        classify_crawlable_link(target, &current_url, &route)
+                                    && visited.insert(next_url.as_str().to_string())
+                                {
                                     queue.push_back((next_url, depth + 1));
                                 }
-                            }
-                            LinkDecision::SkippedAction(action_url) => {
-                                coverage.record_skipped_action(action_url);
-                            }
-                            LinkDecision::Ignore => {}
-                        }
-                    }
-                }
-
-                if options.fetch_scripts {
-                    for sub in &extracted.subresources {
-                        if sub.kind == ResourceKind::Script {
-                            let mut script_url = sub.url.clone();
-                            normalize_url(&mut script_url);
-                            if target.in_scope(&script_url)
-                                && discovered_script_seen.insert(script_url.as_str().to_string())
-                            {
-                                discovered_scripts.push(script_url);
-                            }
-                        }
-                    }
-                }
-
-                (
-                    ResourceKind::Document,
-                    extracted.title,
-                    extracted.forms,
-                    extracted.subresources,
-                )
-            } else {
-                (ResourceKind::Other, None, Vec::new(), Vec::new())
-            };
-
-            document_count += 1;
-            pages.push(CrawledPage {
-                url: current_url.clone(),
-                status,
-                kind,
-                headers,
-                body,
-                title,
-                forms,
-                subresources,
-            });
-
-            if let Some(cb) = on_progress.as_deref_mut() {
-                cb(CrawlProgress::PageFetched {
-                    url: current_url.clone(),
-                    status,
-                    pages_crawled: document_count,
-                    max_pages,
-                });
-            }
-
-            // Open the page in the browser too, to see what its scripts add.
-            if let Some(renderer) = &renderer
-                && kind == ResourceKind::Document
-                && (200..300).contains(&status)
-                && discovered.rendered.len() < deep::MAX_RENDERED
-            {
-                if let Some(cb) = on_progress.as_deref_mut() {
-                    cb(CrawlProgress::Step(format!(
-                        "Opening {} in the browser",
-                        display_path_and_query(&current_url)
-                    )));
-                }
-                match renderer.render(&current_url).await {
-                    Ok(dom) => {
-                        let page = pages.last_mut().expect("the page was just added");
-                        let rendered = deep::merge(page, &dom);
-                        discovered.rendered.push(current_url.clone());
-                        let link_base = rendered.base_url.as_ref().unwrap_or(&current_url);
-                        if depth < options.max_depth {
-                            for raw_link in &rendered.links {
-                                match classify_crawlable_link(target, link_base, raw_link) {
-                                    LinkDecision::Crawl(next_url) => {
-                                        if visited.insert(next_url.as_str().to_string()) {
-                                            queue.push_back((next_url, depth + 1));
-                                        }
-                                    }
-                                    LinkDecision::SkippedAction(action_url) => {
-                                        coverage.record_skipped_action(action_url);
-                                    }
-                                    LinkDecision::Ignore => {}
+                                if !discovered.routes.contains(&route) {
+                                    discovered.routes.push(route);
                                 }
                             }
-                        }
-                        if options.fetch_scripts {
-                            for sub in rendered.subresources {
-                                let mut script_url = sub.url;
-                                normalize_url(&mut script_url);
-                                if sub.kind == ResourceKind::Script
-                                    && target.in_scope(&script_url)
-                                    && discovered_script_seen
-                                        .insert(script_url.as_str().to_string())
-                                {
-                                    discovered_scripts.push(script_url);
-                                }
-                            }
+                            // It is read here, so the scripts step needn't fetch it.
+                            discovered_scripts.retain(|url| *url != manifest);
+                            discovered_script_seen.insert(manifest.as_str().to_string());
+                            pages.push(page);
                         }
                     }
-                    Err(_) => coverage.render_failures += 1,
+                }
+
+                // After the entry page succeeds, seed the BFS queue from /robots.txt
+                // and /sitemap.xml so SPAs and sites with sparse HTML links still get
+                // real multi-page coverage (still strictly capped by `max_pages`).
+                if document_count == 1 && max_pages > 1 && !stop_crawl {
+                    discover_from_robots_and_sitemap(
+                        &shared,
+                        target,
+                        &mut visited,
+                        &mut queue,
+                        &mut pages,
+                        &mut coverage,
+                    )
+                    .await;
                 }
             }
+        }
 
-            // A Next.js build lists every page, including ones nothing links to.
-            if document_count == 1
-                && !stop_crawl
-                && let Some(manifest) = pages.last().and_then(api::next_manifest)
-            {
-                let mut manifest = manifest;
-                normalize_url(&mut manifest);
-                if target.in_scope(&manifest)
-                    && total_requests < max_requests
-                    && visited.insert(manifest.as_str().to_string())
-                {
-                    limiter.acquire().await;
-                    total_requests += 1;
-                    if let Some(mut page) = fetch_file(&client, manifest.clone()).await
-                        && (200..300).contains(&page.status)
-                    {
-                        page.kind = ResourceKind::Script;
-                        for route in api::manifest_pages(&page.body) {
-                            if api::is_static_page(&route)
-                                && depth < options.max_depth
-                                && let LinkDecision::Crawl(next_url) =
-                                    classify_crawlable_link(target, &current_url, &route)
-                                && visited.insert(next_url.as_str().to_string())
-                            {
-                                queue.push_back((next_url, depth + 1));
-                            }
-                            if !discovered.routes.contains(&route) {
-                                discovered.routes.push(route);
-                            }
-                        }
-                        // It is read here, so the scripts step needn't fetch it.
-                        discovered_scripts.retain(|url| *url != manifest);
-                        discovered_script_seen.insert(manifest.as_str().to_string());
-                        pages.push(page);
-                    }
-                }
-            }
-
-            // After the entry page succeeds, seed the BFS queue from /robots.txt
-            // and /sitemap.xml so SPAs and sites with sparse HTML links still get
-            // real multi-page coverage (still strictly capped by `max_pages`).
-            if document_count == 1 && max_pages > 1 && !stop_crawl {
-                discover_from_robots_and_sitemap(
-                    &client,
-                    &limiter,
-                    target,
-                    &mut total_requests,
-                    max_requests,
-                    &mut visited,
-                    &mut queue,
-                    &mut pages,
-                    &mut coverage,
-                )
-                .await;
+        if stop_crawl {
+            shared.stop();
+            for pending in in_flight.drain(..) {
+                pending.handle.abort();
             }
             break;
         }
     }
+    if !stop_crawl && !queue_closed && document_count >= max_pages && !queue.is_empty() {
+        coverage.page_limit_unexamined = Some((max_pages, queue.len()));
+    }
 
     let mut cors_probed = false;
     // Single passive CORS reflection probe against the entry URL using a synthetic Origin.
-    if !stop_crawl
-        && total_requests < max_requests
-        && pages.iter().any(|p| (200..300).contains(&p.status))
-    {
-        limiter.acquire().await;
-        total_requests += 1;
-        let (answered, page) = probe_cors(&client, start_url).await;
+    if !stop_crawl && pages.iter().any(|p| (200..300).contains(&p.status)) && shared.budget.take() {
+        shared.limiter.acquire().await;
+        let (answered, page) = probe_cors(&shared.client, start_url.clone()).await;
         cors_probed = answered;
         pages.extend(page);
+        // One `OPTIONS` request, to read which methods the site advertises.
+        if shared.budget.take() {
+            shared.limiter.acquire().await;
+            if let Some(methods) = probe_methods(&shared.client, &start_url).await {
+                discovered.methods_probed = true;
+                discovered.allowed_methods = methods;
+            }
+        }
     }
 
     // Files that reveal WordPress versions, and files left public by mistake.
@@ -672,10 +653,11 @@ pub async fn crawl(
         if options.wordpress && sighting.base.is_some() {
             files.extend(sighting.version_files(&pages));
         }
+        let root = target.base_url().join("/").ok();
         if options.probe_files
-            && let Ok(root) = target.base_url().join("/")
+            && let Some(root) = &root
         {
-            files.extend(probes::addresses(&root, sighting.base.as_ref()));
+            files.extend(probes::addresses(root, sighting.base.as_ref()));
         }
         if !files.is_empty()
             && let Some(cb) = on_progress.as_deref_mut()
@@ -684,27 +666,73 @@ pub async fn crawl(
                 "Looking for exposed files and software versions".to_owned(),
             ));
         }
+        let mut wanted: Vec<Url> = Vec::new();
         for mut url in files {
             normalize_url(&mut url);
-            if !target.in_scope(&url) || pages.iter().any(|page| page.url == url) {
-                continue;
+            if target.in_scope(&url)
+                && !pages.iter().any(|page| page.url == url)
+                && !wanted.contains(&url)
+            {
+                wanted.push(url);
             }
-            if total_requests >= max_requests {
+        }
+
+        // The "not found" page comes first: it is the baseline for
+        // recognizing the same page given for a probed file.
+        let mut baseline = None;
+        let missing = root.and_then(|root| root.join(probes::MISSING_PAGE).ok());
+        if let Some(at) = wanted.iter().position(|url| Some(url) == missing.as_ref()) {
+            let url = wanted.remove(at);
+            if shared.budget.take() {
+                shared.limiter.acquire().await;
+                if let Some(page) = fetch_file(&shared.client, url).await {
+                    baseline = soft404::Baseline::of(&page);
+                    stop_crawl = page.status == 429;
+                    pages.push(page);
+                }
+            } else {
+                coverage.request_limit_hit = true;
+                wanted.clear();
+            }
+        }
+
+        let mut granted = Vec::new();
+        for url in wanted {
+            if stop_crawl {
+                break;
+            }
+            if !shared.budget.take() {
                 coverage.request_limit_hit = true;
                 break;
             }
-            limiter.acquire().await;
-            total_requests += 1;
-            let Some(page) = fetch_file(&client, url).await else {
+            granted.push(url);
+        }
+        let answers = shared
+            .run_ordered(granted, |shared, url| async move {
+                let page = fetch_file(&shared.client, url).await;
+                if page.as_ref().is_some_and(|page| page.status == 429) {
+                    shared.stop();
+                }
+                page
+            })
+            .await;
+        for answer in answers {
+            let Some(mut page) = answer.flatten() else {
                 continue;
             };
+            if let Some(baseline) = &baseline {
+                baseline.strip_duplicate(&mut page);
+            }
             let slow_down = page.status == 429;
             pages.push(page);
             if slow_down {
-                coverage.rate_limited_early_stop = true;
                 stop_crawl = true;
                 break;
             }
+        }
+        if stop_crawl {
+            coverage.rate_limited_early_stop = true;
+            shared.stop();
         }
     }
 
@@ -717,67 +745,78 @@ pub async fn crawl(
             ));
         }
 
-        let mut scripts_fetched = 0usize;
+        let mut granted = Vec::new();
         for script_url in discovered_scripts.into_iter().take(options.max_scripts) {
             if !target.in_scope(&script_url) {
                 continue;
             }
-            if total_requests >= max_requests {
+            if !shared.budget.take() {
                 coverage.request_limit_hit = true;
                 break;
             }
-            limiter.acquire().await;
-            total_requests += 1;
-            let resp = match client.get(script_url.clone()).send().await {
-                Ok(r) => r,
-                Err(_) => {
+            granted.push(script_url);
+        }
+        let answers = shared.run_ordered(granted, fetch_script).await;
+
+        let mut scripts: Vec<(CrawledPage, Option<Url>)> = Vec::new();
+        for answer in answers {
+            match answer {
+                None => {}
+                Some(Script::Failed) => coverage.failed_scripts += 1,
+                Some(Script::SlowDown) => {
                     coverage.failed_scripts += 1;
-                    continue;
+                    coverage.rate_limited_early_stop = true;
+                    stop_crawl = true;
+                    break;
                 }
-            };
-            let status = resp.status().as_u16();
-            if !(200..300).contains(&status) {
-                coverage.failed_scripts += 1;
-                continue;
-            }
-            let headers = collect_headers(resp.headers());
-            let Ok((body, truncated)) = read_capped_body(resp, MAX_BODY_BYTES).await else {
-                coverage.failed_scripts += 1;
-                continue;
-            };
-            if truncated {
-                coverage.truncated_responses += 1;
-            }
-            let source_map_url = extract_source_map_url(&script_url, &body);
-
-            pages.push(CrawledPage {
-                url: script_url.clone(),
-                status,
-                kind: ResourceKind::Script,
-                headers,
-                body,
-                title: None,
-                forms: Vec::new(),
-                subresources: Vec::new(),
-            });
-            scripts_fetched += 1;
-
-            if let Some(cb) = on_progress.as_deref_mut() {
-                cb(CrawlProgress::ScriptFetched {
-                    url: script_url,
-                    scripts_fetched,
-                });
-            }
-
-            // Passively check if an in-scope source map is publicly served (HEAD request).
-            if let Some(mut map_url) = source_map_url {
-                normalize_url(&mut map_url);
-                if target.in_scope(&map_url) && total_requests < max_requests {
-                    limiter.acquire().await;
-                    total_requests += 1;
-                    pages.extend(probe_source_map(&client, map_url).await);
+                Some(Script::Fetched {
+                    page,
+                    truncated,
+                    source_map,
+                }) => {
+                    if truncated {
+                        coverage.truncated_responses += 1;
+                    }
+                    if let Some(cb) = on_progress.as_deref_mut() {
+                        cb(CrawlProgress::ScriptFetched {
+                            url: page.url.clone(),
+                            scripts_fetched: scripts.len() + 1,
+                        });
+                    }
+                    scripts.push((*page, source_map));
                 }
             }
+        }
+
+        // Passively check if an in-scope source map is publicly served (HEAD request).
+        let mut maps: Vec<(usize, Url)> = Vec::new();
+        if !stop_crawl {
+            for (index, (_, source_map)) in scripts.iter().enumerate() {
+                if let Some(mut map_url) = source_map.clone() {
+                    normalize_url(&mut map_url);
+                    if target.in_scope(&map_url) && shared.budget.take() {
+                        maps.push((index, map_url));
+                    }
+                }
+            }
+        }
+        let (indices, map_urls): (Vec<usize>, Vec<Url>) = maps.into_iter().unzip();
+        let map_answers = shared
+            .run_ordered(map_urls, |shared, url| async move {
+                probe_source_map(&shared.client, url).await
+            })
+            .await;
+        let mut map_pages: Vec<Option<CrawledPage>> = vec![None; scripts.len()];
+        for (index, answer) in indices.into_iter().zip(map_answers) {
+            map_pages[index] = answer.flatten();
+        }
+        // Each script is followed by its source map, as before.
+        for ((page, _), map) in scripts.into_iter().zip(map_pages) {
+            pages.push(page);
+            pages.extend(map);
+        }
+        if stop_crawl {
+            shared.stop();
         }
     }
 
@@ -811,31 +850,53 @@ pub async fn crawl(
             ));
         }
         discovered.graphql = endpoints;
+
+        let mut granted = Vec::new();
         for url in questions {
             if !target.in_scope(&url) {
                 continue;
             }
-            if total_requests >= max_requests {
+            if !shared.budget.take() {
                 coverage.request_limit_hit = true;
                 break;
             }
-            limiter.acquire().await;
-            total_requests += 1;
-            if let Some(page) = fetch_file(&client, url).await {
-                pages.push(page);
+            granted.push(url);
+        }
+        let answers = shared
+            .run_ordered(granted, |shared, url| async move {
+                let page = fetch_file(&shared.client, url).await;
+                if page.as_ref().is_some_and(|page| page.status == 429) {
+                    shared.stop();
+                }
+                page
+            })
+            .await;
+        for page in answers.into_iter().flatten().flatten() {
+            let slow_down = page.status == 429;
+            pages.push(page);
+            if slow_down {
+                coverage.rate_limited_early_stop = true;
+                stop_crawl = true;
+                break;
             }
         }
+
         // Outside the scope, but named by the site's own code. See `cloud`.
-        for url in probes {
-            if total_requests >= max_requests {
-                coverage.request_limit_hit = true;
-                break;
+        if !stop_crawl {
+            let mut granted = Vec::new();
+            for url in probes {
+                if !shared.budget.take() {
+                    coverage.request_limit_hit = true;
+                    break;
+                }
+                granted.push(url);
             }
-            limiter.acquire().await;
-            total_requests += 1;
-            if let Some(page) = fetch_file(&client, url).await {
-                cloud_answers.push(page);
-            }
+            let answers = shared
+                .run_ordered(granted, |shared, url| async move {
+                    fetch_file(&shared.client, url).await
+                })
+                .await;
+            cloud_answers.extend(answers.into_iter().flatten().flatten());
         }
     }
 
@@ -850,10 +911,18 @@ pub async fn crawl(
                 "Asking the WordPress directory for the newest versions".to_owned(),
             ));
         }
-        wordpress::look_up_latest(&mut software, options.timeout, &options.user_agent).await;
+        wordpress::look_up_latest(
+            &mut software,
+            options.timeout,
+            &options.user_agent,
+            concurrency,
+        )
+        .await;
     }
     // After the lookup, which is only for WordPress software.
     software.extend(fingerprint::identify(&pages));
+
+    let tls_info = pool::join(tls_probe).await.flatten();
 
     let coverage_warnings = coverage.into_warnings();
     if let Some(cb) = on_progress {
@@ -874,34 +943,249 @@ pub async fn crawl(
         software,
         discovered,
         cloud: cloud_answers,
+        authenticated: options.credentials.is_some(),
     })
+}
+
+/// A page request in flight.
+struct Pending {
+    url: Url,
+    depth: usize,
+    /// Redirects followed to reach `url`.
+    hops: usize,
+    handle: JoinHandle<Option<Hop>>,
+}
+
+impl Pending {
+    fn start(shared: &Shared, url: Url, depth: usize, hops: usize) -> Self {
+        let handle = shared.spawn(fetch_hop(shared.clone(), url.clone()));
+        Self {
+            url,
+            depth,
+            hops,
+            handle,
+        }
+    }
+}
+
+/// The answer to one request of the page crawl.
+enum Hop {
+    /// Nothing to record.
+    Lost,
+    /// A retry was needed, but the request limit was reached.
+    OutOfBudget,
+    Failed {
+        message: String,
+        is_tls_error: bool,
+    },
+    /// The site asked the scanner to slow down, so the crawl stops.
+    SlowDown(CrawledPage),
+    Redirect {
+        page: CrawledPage,
+        location: Option<String>,
+    },
+    Page {
+        page: CrawledPage,
+        truncated: bool,
+        extract: Option<HtmlExtract>,
+    },
+}
+
+/// One `GET`, without following redirects. A first 429 holds every request
+/// back for the time the site asks (up to [`MAX_RETRY_AFTER_SECS`]) and is
+/// tried once more; a second, or a longer wait, stops the crawl. HTML is
+/// read here, so pages are parsed side by side.
+async fn fetch_hop(shared: Shared, url: Url) -> Hop {
+    let failed = |error: &reqwest::Error| {
+        let tls_cause = find_rustls_cause(error);
+        Hop::Failed {
+            message: tls_cause.clone().unwrap_or_else(|| error.to_string()),
+            is_tls_error: tls_cause.is_some(),
+        }
+    };
+    let mut response = match shared.client.get(&url).send().await {
+        Ok(response) => response,
+        Err(error) => return failed(&error),
+    };
+
+    // Respect HTTP 429 Too Many Requests + Retry-After.
+    if response.status().as_u16() == 429 {
+        let hits = shared.slow_downs.fetch_add(1, AtomicOrdering::SeqCst) + 1;
+        let retry_after = parse_retry_after(response.headers());
+        if hits >= 2 || retry_after.unwrap_or(5) > MAX_RETRY_AFTER_SECS {
+            shared.stop();
+            let headers = collect_headers(response.headers());
+            return Hop::SlowDown(bare_page(url, 429, ResourceKind::Document, headers));
+        }
+        let wait_secs = retry_after.unwrap_or(5).clamp(1, MAX_RETRY_AFTER_SECS);
+        shared.limiter.pause(Duration::from_secs(wait_secs)).await;
+        if !shared.budget.take() {
+            return Hop::OutOfBudget;
+        }
+        shared.limiter.acquire().await;
+        if shared.stopped() {
+            return Hop::Lost;
+        }
+        response = match shared.client.get(&url).send().await {
+            Ok(response) => response,
+            Err(_) => return Hop::Lost,
+        };
+    }
+
+    let status = response.status().as_u16();
+    let headers = collect_headers(response.headers());
+    if (300..400).contains(&status) {
+        let location = headers
+            .iter()
+            .find(|h| h.name.eq_ignore_ascii_case("location"))
+            .map(|h| h.value.clone());
+        return Hop::Redirect {
+            page: bare_page(url, status, ResourceKind::Document, headers),
+            location,
+        };
+    }
+
+    let content_type = headers
+        .iter()
+        .find(|h| h.name.eq_ignore_ascii_case("content-type"))
+        .map(|h| h.value.to_ascii_lowercase())
+        .unwrap_or_default();
+    let is_html = content_type.contains("text/html") || content_type.contains("xhtml");
+    let (body, truncated) = match read_capped_body(response, MAX_BODY_BYTES).await {
+        Ok(pair) => pair,
+        Err(error) => return failed(&error),
+    };
+    let extract = is_html.then(|| extract_html(&url, &body));
+    let kind = if is_html {
+        ResourceKind::Document
+    } else {
+        ResourceKind::Other
+    };
+    let mut page = bare_page(url, status, kind, headers);
+    page.body = body;
+    Hop::Page {
+        page,
+        truncated,
+        extract,
+    }
+}
+
+/// The answer to a script request.
+enum Script {
+    Failed,
+    SlowDown,
+    Fetched {
+        page: Box<CrawledPage>,
+        truncated: bool,
+        source_map: Option<Url>,
+    },
+}
+
+async fn fetch_script(shared: Shared, url: Url) -> Script {
+    let Ok(response) = shared.client.get(&url).send().await else {
+        return Script::Failed;
+    };
+    let status = response.status().as_u16();
+    if status == 429 {
+        shared.stop();
+        return Script::SlowDown;
+    }
+    if !(200..300).contains(&status) {
+        return Script::Failed;
+    }
+    let headers = collect_headers(response.headers());
+    let Ok((body, truncated)) = read_capped_body(response, MAX_BODY_BYTES).await else {
+        return Script::Failed;
+    };
+    let source_map = extract_source_map_url(&url, &body);
+    let mut page = bare_page(url, status, ResourceKind::Script, headers);
+    page.body = body;
+    Script::Fetched {
+        page: Box::new(page),
+        truncated,
+        source_map,
+    }
+}
+
+/// A response with no body, title, forms or subresources yet.
+fn bare_page(url: Url, status: u16, kind: ResourceKind, headers: Vec<Header>) -> CrawledPage {
+    CrawledPage {
+        url,
+        status,
+        kind,
+        headers,
+        body: String::new(),
+        title: None,
+        forms: Vec::new(),
+        subresources: Vec::new(),
+    }
+}
+
+/// Queues the in-scope links that aren't actions and weren't seen before.
+fn queue_links(
+    target: &ScanTarget,
+    base: &Url,
+    links: &[String],
+    depth: usize,
+    visited: &mut HashSet<String>,
+    queue: &mut VecDeque<(Url, usize)>,
+    coverage: &mut CoverageTracker,
+) {
+    for raw_link in links {
+        match classify_crawlable_link(target, base, raw_link) {
+            LinkDecision::Crawl(next_url) => {
+                if visited.insert(next_url.as_str().to_string()) {
+                    queue.push_back((next_url, depth));
+                }
+            }
+            LinkDecision::SkippedAction(action_url) => {
+                coverage.record_skipped_action(action_url);
+            }
+            LinkDecision::Ignore => {}
+        }
+    }
+}
+
+/// Notes in-scope scripts in the order pages name them.
+fn note_scripts(
+    target: &ScanTarget,
+    subresources: impl Iterator<Item = Subresource>,
+    seen: &mut HashSet<String>,
+    scripts: &mut Vec<Url>,
+) {
+    for sub in subresources {
+        if sub.kind != ResourceKind::Script {
+            continue;
+        }
+        let mut script_url = sub.url;
+        normalize_url(&mut script_url);
+        if target.in_scope(&script_url) && seen.insert(script_url.as_str().to_string()) {
+            scripts.push(script_url);
+        }
+    }
 }
 
 /// Fetches `/robots.txt` and `/sitemap.xml` (up to 3 sitemap files total) to
 /// seed in-scope URLs into the BFS queue and capture `robots.txt` for passive
 /// inspection. Never follows redirects or leaves `target` scope.
-#[allow(clippy::too_many_arguments)]
 async fn discover_from_robots_and_sitemap(
-    client: &Client,
-    limiter: &RateLimiter,
+    shared: &Shared,
     target: &ScanTarget,
-    total_requests: &mut usize,
-    max_requests: usize,
     visited: &mut HashSet<String>,
     queue: &mut VecDeque<(Url, usize)>,
     pages: &mut Vec<CrawledPage>,
     coverage: &mut CoverageTracker,
 ) {
+    let client = &shared.client;
     let mut sitemap_queue: VecDeque<Url> = VecDeque::new();
     let mut sitemaps_seen: HashSet<String> = HashSet::new();
 
     if let Ok(robots_url) = target.base_url().join("/robots.txt")
         && target.in_scope(&robots_url)
-        && *total_requests < max_requests
+        && shared.budget.take()
     {
-        limiter.acquire().await;
-        *total_requests += 1;
-        if let Ok(resp) = client.get(robots_url.clone()).send().await
+        shared.limiter.acquire().await;
+        if let Ok(resp) = client.get(&robots_url).send().await
             && resp.status().is_success()
         {
             let status = resp.status().as_u16();
@@ -925,16 +1209,9 @@ async fn discover_from_robots_and_sitemap(
                         }
                     }
                 }
-                pages.push(CrawledPage {
-                    url: robots_url,
-                    status,
-                    kind: ResourceKind::Other,
-                    headers,
-                    body,
-                    title: None,
-                    forms: Vec::new(),
-                    subresources: Vec::new(),
-                });
+                let mut page = bare_page(robots_url, status, ResourceKind::Other, headers);
+                page.body = body;
+                pages.push(page);
             }
         }
     }
@@ -948,13 +1225,12 @@ async fn discover_from_robots_and_sitemap(
 
     let mut fetched_sitemaps = 0usize;
     while let Some(sm_url) = sitemap_queue.pop_front() {
-        if fetched_sitemaps >= 3 || *total_requests >= max_requests {
+        if fetched_sitemaps >= 3 || !shared.budget.take() {
             break;
         }
-        limiter.acquire().await;
-        *total_requests += 1;
+        shared.limiter.acquire().await;
         fetched_sitemaps += 1;
-        let Ok(resp) = client.get(sm_url.clone()).send().await else {
+        let Ok(resp) = client.get(&sm_url).send().await else {
             continue;
         };
         if !resp.status().is_success() {
@@ -1017,18 +1293,20 @@ fn extract_sitemap_locs(xml: &str) -> Vec<String> {
 /// whatever it is, so that a later scan can tell a file was removed.
 ///
 /// `None` if there was no answer.
-async fn fetch_file(client: &Client, url: Url) -> Option<CrawledPage> {
+async fn fetch_file(client: &Requester, url: Url) -> Option<CrawledPage> {
     let response = get(client, &url).send().await.ok()?;
     let status = response.status().as_u16();
     let headers = collect_headers(response.headers());
-    let body = if (200..300).contains(&status) {
-        read_capped_body(response, MAX_FILE_BYTES)
-            .await
-            .map(|(body, _)| body)
-            .unwrap_or_default()
+    // Error pages are kept too: a debug page reveals as much as a file.
+    let cap = if (200..300).contains(&status) {
+        MAX_FILE_BYTES
     } else {
-        String::new()
+        MAX_ERROR_PAGE_BYTES
     };
+    let body = read_capped_body(response, cap)
+        .await
+        .map(|(body, _)| body)
+        .unwrap_or_default();
     Some(CrawledPage {
         url,
         status,
@@ -1045,8 +1323,8 @@ async fn fetch_file(client: &Client, url: Url) -> Option<CrawledPage> {
 ///
 /// `None` if there was no answer. If the map isn't there, the response is
 /// recorded as another kind, so that a later scan can tell it was removed.
-async fn probe_source_map(client: &Client, url: Url) -> Option<CrawledPage> {
-    let response = client.head(url.clone()).send().await.ok()?;
+async fn probe_source_map(client: &Requester, url: Url) -> Option<CrawledPage> {
+    let response = client.head(&url).send().await.ok()?;
     let status = response.status();
     let headers = collect_headers(response.headers());
     // Many sites answer every address with their HTML page.
@@ -1075,8 +1353,8 @@ async fn probe_source_map(client: &Client, url: Url) -> Option<CrawledPage> {
 ///
 /// Returns whether the site answered, and the response if it trusts any
 /// origin.
-async fn probe_cors(client: &Client, url: Url) -> (bool, Option<CrawledPage>) {
-    let request = client.get(url.clone()).header("Origin", CORS_PROBE_ORIGIN);
+async fn probe_cors(client: &Requester, url: Url) -> (bool, Option<CrawledPage>) {
+    let request = client.get(&url).header("Origin", CORS_PROBE_ORIGIN);
     let Ok(response) = request.send().await else {
         return (false, None);
     };
@@ -1101,10 +1379,36 @@ async fn probe_cors(client: &Client, url: Url) -> (bool, Option<CrawledPage>) {
     (status.is_success(), page)
 }
 
+/// Sends one `OPTIONS` request and reads the `Allow` header, and the
+/// `Public` header that WebDAV servers add. `None` if there was no answer.
+async fn probe_methods(client: &Requester, url: &Url) -> Option<Vec<String>> {
+    let response = client.options(url).send().await.ok()?;
+    let mut methods: Vec<String> = Vec::new();
+    for name in ["allow", "public"] {
+        for value in response.headers().get_all(name) {
+            let Ok(value) = value.to_str() else {
+                continue;
+            };
+            for method in value.split(',') {
+                let method = method.trim().to_ascii_uppercase();
+                let token = !method.is_empty()
+                    && method.len() <= 20
+                    && method
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'-');
+                if token && !methods.contains(&method) && methods.len() < 30 {
+                    methods.push(method);
+                }
+            }
+        }
+    }
+    Some(methods)
+}
+
 /// A `GET` of `url`. A GraphQL question also says that it isn't a form
 /// submitted by a browser, which servers such as Apollo otherwise refuse.
-fn get(client: &Client, url: &Url) -> reqwest::RequestBuilder {
-    let request = client.get(url.clone());
+fn get(client: &Requester, url: &Url) -> reqwest::RequestBuilder {
+    let request = client.get(url);
     if api::is_introspection(url) {
         request
             .header("Accept", "application/json")
@@ -1114,11 +1418,21 @@ fn get(client: &Client, url: &Url) -> reqwest::RequestBuilder {
     }
 }
 
+/// The crawl's only way to send requests: credentials, if any, are attached
+/// there and only where the scope allows.
+fn requester(target: &ScanTarget, options: &CrawlOptions) -> Result<Requester, reqwest::Error> {
+    let client = http_client(options)?;
+    Ok(Requester::new(client, target, options.credentials.as_ref()))
+}
+
 fn http_client(options: &CrawlOptions) -> Result<Client, reqwest::Error> {
     Client::builder()
         .user_agent(&options.user_agent)
         .timeout(options.timeout)
         .redirect(RedirectPolicy::none())
+        // One kept-alive connection per request in flight, reused by the next.
+        .pool_max_idle_per_host(pool::clamp(options.concurrency))
+        .pool_idle_timeout(Duration::from_secs(30))
         .build()
 }
 
@@ -1637,6 +1951,499 @@ mod tests {
             warnings
                 .iter()
                 .any(|w| w.contains("2 pages could not be opened"))
+        );
+    }
+
+    /// A server whose answers take `delay(path)`. It records when each
+    /// request arrived and the most connections it ever had open at once.
+    #[allow(clippy::type_complexity)]
+    async fn spawn_slow_server<D, F>(
+        delay: D,
+        handler: F,
+    ) -> (
+        Url,
+        Arc<std::sync::Mutex<Vec<(String, std::time::Instant)>>>,
+        Arc<AtomicUsize>,
+    )
+    where
+        D: Fn(&str) -> Duration + Send + Sync + 'static,
+        F: Fn(&str) -> String + Send + Sync + 'static,
+    {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let arrivals = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let open = Arc::new(AtomicUsize::new(0));
+        let most = Arc::new(AtomicUsize::new(0));
+        let (delay, handler) = (Arc::new(delay), Arc::new(handler));
+        let (log, peak) = (arrivals.clone(), most.clone());
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let (delay, handler) = (delay.clone(), handler.clone());
+                let (log, open, peak) = (log.clone(), open.clone(), peak.clone());
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    let n = stream.read(&mut buf).await.unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let path = req
+                        .lines()
+                        .next()
+                        .and_then(|line| line.split_whitespace().nth(1))
+                        .unwrap_or("/")
+                        .to_owned();
+                    let now = open.fetch_add(1, Ordering::SeqCst) + 1;
+                    peak.fetch_max(now, Ordering::SeqCst);
+                    log.lock()
+                        .unwrap()
+                        .push((path.clone(), std::time::Instant::now()));
+                    tokio::time::sleep(delay(&path)).await;
+                    let _ = stream.write_all(handler(&path).as_bytes()).await;
+                    open.fetch_sub(1, Ordering::SeqCst);
+                });
+            }
+        });
+        (
+            Url::parse(&format!("http://{addr}/")).unwrap(),
+            arrivals,
+            most,
+        )
+    }
+
+    fn not_found() -> String {
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".into()
+    }
+
+    /// Only pages, so the request count is known.
+    fn pages_only(concurrency: usize) -> CrawlOptions {
+        CrawlOptions {
+            concurrency,
+            fetch_scripts: false,
+            probe_files: false,
+            wordpress: false,
+            wordpress_lookup: false,
+            api_checks: false,
+            ..CrawlOptions::default()
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn bounded_concurrency_overlaps_slow_answers_but_keeps_the_rate_limit() {
+        let (base, arrivals, most) = spawn_slow_server(
+            |_| Duration::from_millis(200),
+            |path| match path {
+                "/" => {
+                    let links: String = (0..12)
+                        .map(|i| format!("<a href=\"/p{i}\">p{i}</a>"))
+                        .collect();
+                    respond("text/html", &links)
+                }
+                p if p.starts_with("/p") => respond("text/html", "<p>page</p>"),
+                _ => not_found(),
+            },
+        )
+        .await;
+        let mut target = target_for(base, 20);
+        target.limits.delay_ms = 40;
+        let started = std::time::Instant::now();
+        let snap = crawl(&target, &pages_only(4), None).await.unwrap();
+        let took = started.elapsed();
+
+        let documents = snap
+            .pages
+            .iter()
+            .filter(|page| page.kind == ResourceKind::Document)
+            .count();
+        assert_eq!(documents, 13);
+        let most = most.load(Ordering::SeqCst);
+        assert!(most <= 4, "never more than 4 at once, saw {most}");
+        assert!(most >= 2, "slow answers overlap, saw {most}");
+
+        // However many are in flight, requests start at least 40 ms apart.
+        let mut times: Vec<_> = arrivals.lock().unwrap().iter().map(|(_, t)| *t).collect();
+        times.sort();
+        let closest = times
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .min()
+            .unwrap();
+        assert!(
+            closest >= Duration::from_millis(30),
+            "two requests {closest:?} apart"
+        );
+        // 16 requests of 200 ms each take over 3 s one at a time.
+        assert!(took < Duration::from_millis(2500), "took {took:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_429_stops_every_worker_and_every_later_phase() {
+        let asked = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let log = asked.clone();
+        let (base, _) = spawn_mock_server(move |_, path| {
+            log.lock().unwrap().push(path.to_owned());
+            match path {
+                "/" => {
+                    let links: String = (0..10)
+                        .map(|i| format!("<a href=\"/p{i}\">p{i}</a>"))
+                        .collect();
+                    respond("text/html", &links)
+                }
+                "/p3" => {
+                    "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\nContent-Length: 0\r\n\r\n"
+                        .into()
+                }
+                p if p.starts_with("/p") => respond("text/html", "<p>page</p>"),
+                _ => not_found(),
+            }
+        })
+        .await;
+        let mut target = target_for(base, 20);
+        target.limits.delay_ms = 20;
+        let options = CrawlOptions {
+            concurrency: 4,
+            wordpress_lookup: false,
+            ..CrawlOptions::default()
+        };
+        let snap = crawl(&target, &options, None).await.unwrap();
+
+        assert!(
+            snap.pages
+                .iter()
+                .any(|page| page.url.path() == "/p3" && page.status == 429)
+        );
+        assert!(
+            snap.coverage_warnings
+                .iter()
+                .any(|w| w.contains("slow down")),
+            "{:?}",
+            snap.coverage_warnings
+        );
+        let paths = asked.lock().unwrap().clone();
+        // At most the 3 others in flight beside /p3 can have been sent.
+        for late in ["/p7", "/p8", "/p9"] {
+            assert!(!paths.iter().any(|path| path == late), "{late}: {paths:?}");
+        }
+        assert!(
+            !paths.iter().any(|path| path == "/.env"),
+            "no probes after a 429"
+        );
+        assert_eq!(
+            paths.iter().filter(|path| *path == "/").count(),
+            1,
+            "no CORS probe after a 429"
+        );
+        assert!(!snap.pages.iter().any(|page| page.url.path() == "/p7"));
+    }
+
+    /// A site whose answers finish in a scrambled order.
+    async fn scrambled_site() -> Url {
+        let (base, _, _) = spawn_slow_server(
+            |path| {
+                let spread = path.bytes().map(u64::from).sum::<u64>() % 7;
+                Duration::from_millis(spread * 4)
+            },
+            |path| match path {
+                "/" => respond(
+                    "text/html",
+                    "<meta name=\"generator\" content=\"WordPress 6.4.2\">\
+                     <a href=\"/a\">a</a><a href=\"/b\">b</a><a href=\"/old\">old</a>\
+                     <a href=\"/c\">c</a><a href=\"/d\">d</a>\
+                     <script src=\"/app.js\"></script><script src=\"/vendor.js\"></script>",
+                ),
+                "/a" => respond("text/html", "<a href=\"/a1\">1</a><a href=\"/a2\">2</a>"),
+                "/b" => respond("text/html", "<a href=\"/b1\">1</a><a href=\"/new\">n</a>"),
+                "/c" => respond(
+                    "text/html",
+                    "<a href=\"/a1\">1</a><a href=\"/c1\">1</a><script src=\"/c.js\"></script>",
+                ),
+                "/old" => "HTTP/1.1 301 Moved\r\nLocation: /new\r\nContent-Length: 0\r\n\r\n".into(),
+                "/app.js" => respond(
+                    "text/javascript",
+                    "fetch('/api/cart');\n//# sourceMappingURL=/app.js.map",
+                ),
+                "/app.js.map" => respond("application/json", "{}"),
+                p if p.ends_with(".js") => respond("text/javascript", "var x = 1;"),
+                "/.git/HEAD" => respond("text/plain", "ref: refs/heads/main\n"),
+                p if p.len() == 2 || p.len() == 3 || p == "/new" => {
+                    format!(
+                        "HTTP/1.1 200 OK\r\nServer: Apache/2.4.49\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n<p>{p}</p>",
+                        p.len() + 7
+                    )
+                }
+                _ => not_found(),
+            },
+        )
+        .await;
+        base
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn concurrent_crawls_give_the_same_pages_in_the_same_order() {
+        let base = scrambled_site().await;
+        for max_pages in [50, 5] {
+            let mut target = target_for(base.clone(), max_pages);
+            target.limits.delay_ms = 1;
+            let options = |concurrency| CrawlOptions {
+                concurrency,
+                wordpress_lookup: false,
+                ..CrawlOptions::default()
+            };
+            let one_at_a_time = crawl(&target, &options(1), None).await.unwrap();
+            assert!(one_at_a_time.retrieved_content());
+            for _ in 0..3 {
+                let parallel = crawl(&target, &options(8), None).await.unwrap();
+                let order = |snap: &ScanSnapshot| -> Vec<String> {
+                    snap.pages
+                        .iter()
+                        .map(|page| format!("{} {}", page.status, page.url.path()))
+                        .collect()
+                };
+                assert_eq!(order(&parallel), order(&one_at_a_time), "max {max_pages}");
+                assert_eq!(parallel.pages, one_at_a_time.pages);
+                assert_eq!(parallel.software, one_at_a_time.software);
+                assert_eq!(parallel.discovered, one_at_a_time.discovered);
+                assert_eq!(parallel.coverage_warnings, one_at_a_time.coverage_warnings);
+            }
+        }
+    }
+
+    /// The page a single-page app gives for every address.
+    fn spa_shell(path: &str) -> String {
+        let body = format!(
+            "<!doctype html><html><head><title>Shop</title>\
+             <meta name=\"csrf\" content=\"{}\">\
+             <link rel=\"canonical\" href=\"{path}\"></head>\
+             <body><div id=\"root\"></div><script src=\"/assets/app.3f9a1c.js\"></script></body></html>",
+            format!("{:x}", path.len() * 7919 + 1_000_000_000_000).repeat(2)
+        );
+        respond("text/html; charset=utf-8", &body)
+    }
+
+    #[tokio::test]
+    async fn copies_of_the_not_found_page_lose_their_bodies_but_real_files_keep_theirs() {
+        let (base, _) = spawn_mock_server(|_, path| match path {
+            "/.git/HEAD" => respond("text/plain", "ref: refs/heads/main\n"),
+            "/phpinfo.php" => {
+                let mut page = spa_shell(path);
+                page.push_str("<h1>PHP Version 7.4.3</h1> phpinfo()");
+                page.replace("Content-Length:", "X-Old-Length:")
+            }
+            _ => spa_shell(path),
+        })
+        .await;
+        let options = CrawlOptions {
+            fetch_scripts: false,
+            wordpress: false,
+            wordpress_lookup: false,
+            api_checks: false,
+            ..CrawlOptions::default()
+        };
+        let mut target = target_for(base, 1);
+        target.limits.delay_ms = 1;
+        let snap = crawl(&target, &options, None).await.unwrap();
+        let page = |path: &str| {
+            snap.pages
+                .iter()
+                .find(|page| page.url.path() == path)
+                .unwrap_or_else(|| panic!("{path} was asked"))
+        };
+
+        let missing = page("/caliper-missing-page-check");
+        assert!(!missing.body.is_empty(), "the baseline stays readable");
+        for copy in ["/.env", "/backup.zip", "/web.config", "/swagger.json"] {
+            let copy = page(copy);
+            assert!(copy.body.is_empty(), "{} kept its body", copy.url);
+            assert_eq!(copy.status, 200);
+            assert!(copy.header("content-type").next().is_some());
+        }
+        assert_eq!(page("/.git/HEAD").body, "ref: refs/heads/main\n");
+        assert!(page("/phpinfo.php").body.contains("PHP Version"));
+    }
+}
+
+#[cfg(test)]
+mod authenticated {
+    use super::tests::target_for;
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// A server that hands each whole request to `handler` and keeps it.
+    async fn recording_server<F>(handler: F) -> (u16, Arc<Mutex<Vec<String>>>)
+    where
+        F: Fn(&str) -> String + Send + Sync + 'static,
+    {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (handler, kept) = (Arc::new(handler), seen.clone());
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let (handler, kept) = (handler.clone(), kept.clone());
+                tokio::spawn(async move {
+                    loop {
+                        let mut buf = vec![0u8; 8192];
+                        let n = stream.read(&mut buf).await.unwrap_or(0);
+                        if n == 0 {
+                            break;
+                        }
+                        let request = String::from_utf8_lossy(&buf[..n]).into_owned();
+                        let answer = handler(&request);
+                        kept.lock().unwrap().push(request);
+                        if stream.write_all(answer.as_bytes()).await.is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        (port, seen)
+    }
+
+    fn reply(status: &str, extra: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 {status}\r\nContent-Length: {}\r\n{extra}\r\n{body}",
+            body.len()
+        )
+    }
+
+    fn carries_session(request: &str) -> bool {
+        let lower = request.to_ascii_lowercase();
+        lower.contains("authorization: bearer topsecret-token-123")
+            || lower.contains("sid=cookie-secret-456")
+    }
+
+    #[tokio::test]
+    async fn the_session_goes_to_every_in_scope_request_and_nowhere_else() {
+        let (other, other_seen) = recording_server(|_| {
+            reply("200 OK", "Content-Type: text/html\r\n", "<a href=/x>x</a>")
+        })
+        .await;
+        let (site, site_seen) = recording_server(move |request| {
+            let path = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
+            let html = "Content-Type: text/html\r\n";
+            match path.as_str() {
+                "/" => reply(
+                    "200 OK",
+                    html,
+                    &format!(
+                        "<a href=/account>a</a><a href=/hop>h</a><a href=/leave>l</a>\
+                         <a href=http://127.0.0.1:{other}/page>o</a>\
+                         <a href=http://localhost:{other}/page>o</a>\
+                         <script src=/app.js></script>\
+                         <script src=http://127.0.0.1:{other}/lib.js></script>"
+                    ),
+                ),
+                "/account" if carries_session(request) => {
+                    reply("200 OK", html, "<h1>Your orders</h1>")
+                }
+                "/account" => reply("302 Found", "Location: /login\r\n", ""),
+                "/hop" => reply("302 Found", "Location: /account?from=hop\r\n", ""),
+                "/leave" => reply(
+                    "302 Found",
+                    &format!("Location: http://127.0.0.1:{other}/landing\r\n"),
+                    "",
+                ),
+                "/app.js" => reply("200 OK", "Content-Type: text/javascript\r\n", "var a=1;"),
+                _ => reply("404 Not Found", "", ""),
+            }
+        })
+        .await;
+
+        let base: Url = format!("http://127.0.0.1:{site}/").parse().unwrap();
+        let target = target_for(base, 20);
+        let options = CrawlOptions {
+            credentials: Credentials::new(
+                Some("Authorization: Bearer topsecret-token-123"),
+                Some("sid=cookie-secret-456"),
+            )
+            .unwrap(),
+            wordpress_lookup: false,
+            ..CrawlOptions::default()
+        };
+        let snapshot = crawl(&target, &options, None).await.unwrap();
+
+        let site_seen = site_seen.lock().unwrap();
+        assert!(site_seen.len() > 10, "pages, probes, the script and CORS");
+        for request in site_seen.iter() {
+            assert!(
+                carries_session(request),
+                "every in-scope request: {request}"
+            );
+        }
+        assert!(
+            other_seen
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|r| !carries_session(r)),
+            "another origin never gets the session"
+        );
+        assert!(snapshot.authenticated);
+        let account = snapshot
+            .pages
+            .iter()
+            .find(|page| page.url.path() == "/account")
+            .unwrap();
+        assert_eq!(
+            account.status, 200,
+            "the page behind the login was examined"
+        );
+
+        let saved = serde_json::to_string(&snapshot).unwrap();
+        assert!(!saved.contains("topsecret") && !saved.contains("cookie-secret"));
+        assert!(saved.contains("\"authenticated\":true"));
+    }
+
+    #[tokio::test]
+    async fn without_a_session_nothing_is_attached_or_recorded() {
+        let (site, seen) =
+            recording_server(|_| reply("200 OK", "Content-Type: text/html\r\n", "<h1>Hello</h1>"))
+                .await;
+        let target = target_for(format!("http://127.0.0.1:{site}/").parse().unwrap(), 2);
+        let snapshot = crawl(&target, &CrawlOptions::default(), None)
+            .await
+            .unwrap();
+        assert!(!snapshot.authenticated);
+        assert!(seen.lock().unwrap().iter().all(|request| {
+            let lower = request.to_ascii_lowercase();
+            !lower.contains("\r\nauthorization:") && !lower.contains("\r\ncookie:")
+        }));
+        let saved = serde_json::to_string(&snapshot).unwrap();
+        assert!(!saved.contains("authenticated"), "absent when false");
+    }
+
+    #[tokio::test]
+    async fn one_options_request_reads_the_methods_and_none_is_used() {
+        let (site, seen) = recording_server(|request| {
+            if request.starts_with("OPTIONS ") {
+                reply(
+                    "200 OK",
+                    "Allow: GET, HEAD, OPTIONS, PUT, TRACE, propfind\r\nPublic: MKCOL\r\n",
+                    "",
+                )
+            } else {
+                reply("200 OK", "Content-Type: text/html\r\n", "<h1>Hello</h1>")
+            }
+        })
+        .await;
+        let target = target_for(format!("http://127.0.0.1:{site}/").parse().unwrap(), 3);
+        let snapshot = crawl(&target, &CrawlOptions::default(), None)
+            .await
+            .unwrap();
+        assert!(snapshot.discovered.methods_probed);
+        assert_eq!(
+            snapshot.discovered.allowed_methods,
+            [
+                "GET", "HEAD", "OPTIONS", "PUT", "TRACE", "PROPFIND", "MKCOL"
+            ]
+        );
+        let seen = seen.lock().unwrap();
+        let method = |request: &String| request.split_whitespace().next().unwrap_or("").to_owned();
+        assert_eq!(seen.iter().filter(|r| method(r) == "OPTIONS").count(), 1);
+        assert!(
+            seen.iter()
+                .all(|r| matches!(method(r).as_str(), "GET" | "HEAD" | "OPTIONS")),
+            "nothing but reads"
         );
     }
 }

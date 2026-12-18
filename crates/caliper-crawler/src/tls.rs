@@ -1,5 +1,6 @@
 //! Pure-Rust TLS handshake probe capturing negotiated protocol and leaf certificate metadata.
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,13 +16,77 @@ use x509_parser::prelude::{FromDer, X509Certificate};
 
 /// Performs a single read-only TLS handshake against an `https://` target to extract
 /// the negotiated TLS protocol version, leaf certificate issuer, and expiration timestamp.
+///
+/// The address is looked up once. The ordinary handshake runs side by side
+/// with the questions about old versions and weak suites (see
+/// [`crate::legacy_tls`]), so the probe takes about as long as the slowest
+/// of them instead of all of them in turn.
 pub async fn probe_tls(url: &Url, connect_timeout: Duration) -> Option<TlsInfo> {
     if url.scheme() != "https" {
         return None;
     }
     let host = url.host_str()?;
     let port = url.port_or_known_default().unwrap_or(443);
+    let addresses = resolve(host, port, connect_timeout).await;
+    if addresses.is_empty() {
+        return None;
+    }
 
+    // Servers that ignore old hellos would otherwise hold the scan up.
+    let patience = connect_timeout.min(Duration::from_secs(5));
+    let (handshake, legacy) = tokio::join!(
+        handshake(host, &addresses, connect_timeout),
+        crate::legacy_tls::probe(host, &addresses, patience),
+    );
+    let (protocol, chain) = handshake?;
+    let leaf = chain.first()?;
+    Some(TlsInfo {
+        protocol,
+        certificate_issuer: leaf.issuer.clone(),
+        certificate_expires_at: leaf.expires_at,
+        chain,
+        legacy_protocols: legacy.protocols,
+        weak_ciphers: legacy.weak_ciphers,
+    })
+}
+
+/// Addresses tried for one host, so a dead one doesn't hold the probe up.
+const MAX_ADDRESSES: usize = 4;
+
+/// The addresses `host` resolves to, in the resolver's order (often IPv6
+/// first), from one lookup. Empty if it didn't resolve.
+pub(crate) async fn resolve(host: &str, port: u16, patience: Duration) -> Vec<SocketAddr> {
+    let Ok(Ok(found)) = timeout(patience, tokio::net::lookup_host((host, port))).await else {
+        return Vec::new();
+    };
+    let mut addresses: Vec<SocketAddr> = Vec::new();
+    for address in found {
+        if !addresses.contains(&address) && addresses.len() < MAX_ADDRESSES {
+            addresses.push(address);
+        }
+    }
+    addresses
+}
+
+/// A connection to the first of `addresses` that accepts one. Each gets its
+/// own `patience`, so an unreachable IPv6 address on a dual-stack network
+/// falls back to IPv4 instead of failing the whole probe.
+pub(crate) async fn connect(addresses: &[SocketAddr], patience: Duration) -> Option<TcpStream> {
+    for address in addresses {
+        if let Ok(Ok(stream)) = timeout(patience, TcpStream::connect(address)).await {
+            return Some(stream);
+        }
+    }
+    None
+}
+
+/// An ordinary, verified rustls handshake: the version agreed and the
+/// certificates sent.
+async fn handshake(
+    host: &str,
+    addresses: &[SocketAddr],
+    connect_timeout: Duration,
+) -> Option<(String, Vec<Certificate>)> {
     let mut root_store = RootCertStore::empty();
     root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
 
@@ -31,10 +96,7 @@ pub async fn probe_tls(url: &Url, connect_timeout: Duration) -> Option<TlsInfo> 
     let connector = TlsConnector::from(Arc::new(config));
 
     let server_name = ServerName::try_from(host.to_string()).ok()?;
-    let tcp = timeout(connect_timeout, TcpStream::connect((host, port)))
-        .await
-        .ok()?
-        .ok()?;
+    let tcp = connect(addresses, connect_timeout).await?;
     let tls_stream = timeout(connect_timeout, connector.connect(server_name, tcp))
         .await
         .ok()?
@@ -55,14 +117,7 @@ pub async fn probe_tls(url: &Url, connect_timeout: Duration) -> Option<TlsInfo> 
         .iter()
         .map_while(|der| read_certificate(der.as_ref()))
         .collect();
-    let leaf = chain.first()?;
-
-    Some(TlsInfo {
-        protocol,
-        certificate_issuer: leaf.issuer.clone(),
-        certificate_expires_at: leaf.expires_at,
-        chain,
-    })
+    Some((protocol, chain))
 }
 
 /// Reads the parts of a certificate that matter to people.

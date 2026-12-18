@@ -37,6 +37,10 @@ pub async fn inspect<D: Dial>(
     };
     match port.probe {
         Probe::Quiet => service.inspected = true,
+        Probe::Smb => {
+            service.banner = smb_security(&mut stream).await;
+            service.inspected = service.banner.is_some();
+        }
         Probe::Greeting => {
             let greeting = greeting(&mut stream).await;
             service.banner = greeting.and_then(|bytes| readable(port.number, &bytes));
@@ -64,7 +68,7 @@ pub async fn inspect<D: Dial>(
                 };
                 let Some(page) = page else { break };
                 service.inspected = true;
-                service.banner = page.server.or(service.banner.take());
+                service.banner = page.product.or(page.server).or(service.banner.take());
                 service.title = page.title;
                 service.asks_for_login = page.asks_for_login;
                 match page.moved_to {
@@ -111,6 +115,9 @@ fn readable(port: u16, greeting: &[u8]) -> Option<String> {
 
 struct Page {
     server: Option<String>,
+    /// A database that describes itself on its front page, such as
+    /// `Elasticsearch 7.10.2`, which it does only without a password.
+    product: Option<String>,
     title: Option<String>,
     asks_for_login: bool,
     /// Another path on the same port.
@@ -174,13 +181,134 @@ fn parse(response: &str) -> Option<Page> {
         .filter(|path| path.len() < 500 && path.bytes().all(|byte| byte.is_ascii_graphic()))
         .map(str::to_owned);
 
+    let product = status
+        .starts_with('2')
+        .then(|| self_description(body))
+        .flatten();
     Some(Page {
+        product,
         server: header("server").map(short),
         title,
         asks_for_login: has_password_field
             || (status == "401" && header("www-authenticate").is_some()),
         moved_to,
     })
+}
+
+/// What a search database's or document store's front page says it is.
+fn self_description(body: &str) -> Option<String> {
+    let value = |name: &str| {
+        let at = body.find(&format!("\"{name}\""))?;
+        let rest = body[at..]
+            .split_once(':')?
+            .1
+            .trim_start()
+            .strip_prefix('"')?;
+        let end = rest.find('"')?;
+        let value = &rest[..end];
+        (value.len() < 40
+            && value
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-'))
+        .then(|| value.to_owned())
+    };
+    if body.contains("You Know, for Search") {
+        let version = value("number").map(|v| format!(" {v}")).unwrap_or_default();
+        return Some(format!(
+            "Elasticsearch{version} (answers without a password)"
+        ));
+    }
+    if body.contains("\"couchdb\"") && body.contains("Welcome") {
+        let version = value("version")
+            .map(|v| format!(" {v}"))
+            .unwrap_or_default();
+        return Some(format!("CouchDB{version} (answers without a password)"));
+    }
+    if body.contains("\"tagline\"") && body.contains("OpenSearch") {
+        let version = value("number").map(|v| format!(" {v}")).unwrap_or_default();
+        return Some(format!("OpenSearch{version} (answers without a password)"));
+    }
+    None
+}
+
+/// An SMB2 NEGOTIATE request offering SMB 2.0.2 to 3.0.2: the first message
+/// of every Windows file sharing connection. It asks which version the
+/// server speaks and whether it requires signing, and logs in to nothing.
+pub fn smb_negotiate() -> Vec<u8> {
+    let mut smb = Vec::with_capacity(108);
+    // SMB2 header, 64 bytes.
+    smb.extend_from_slice(&[0xfe, b'S', b'M', b'B']);
+    smb.extend_from_slice(&64u16.to_le_bytes()); // structure size
+    smb.extend_from_slice(&[0; 2]); // credit charge
+    smb.extend_from_slice(&[0; 4]); // status
+    smb.extend_from_slice(&[0; 2]); // command: NEGOTIATE
+    smb.extend_from_slice(&1u16.to_le_bytes()); // credits requested
+    smb.extend_from_slice(&[0; 4]); // flags
+    smb.extend_from_slice(&[0; 4]); // next command
+    smb.extend_from_slice(&[0; 8]); // message ID
+    smb.extend_from_slice(&[0; 4]); // process ID
+    smb.extend_from_slice(&[0; 4]); // tree ID
+    smb.extend_from_slice(&[0; 8]); // session ID
+    smb.extend_from_slice(&[0; 16]); // signature
+    // NEGOTIATE request.
+    let dialects: [u16; 4] = [0x0202, 0x0210, 0x0300, 0x0302];
+    smb.extend_from_slice(&36u16.to_le_bytes());
+    smb.extend_from_slice(&(dialects.len() as u16).to_le_bytes());
+    smb.extend_from_slice(&1u16.to_le_bytes()); // signing enabled
+    smb.extend_from_slice(&[0; 2]);
+    smb.extend_from_slice(&[0; 4]); // capabilities
+    smb.extend_from_slice(b"CaliperAuditGuid"); // client GUID, 16 bytes
+    smb.extend_from_slice(&[0; 8]);
+    for dialect in dialects {
+        smb.extend_from_slice(&dialect.to_le_bytes());
+    }
+    // NetBIOS session header: zero, then a 3-byte length.
+    let mut message = vec![0];
+    message.extend_from_slice(&(smb.len() as u32).to_be_bytes()[1..]);
+    message.extend_from_slice(&smb);
+    message
+}
+
+/// The version and signing rule in a NEGOTIATE response, as a banner.
+pub fn smb_banner(response: &[u8]) -> Option<String> {
+    if response.get(4..8)? != [0xfe, b'S', b'M', b'B'] {
+        return None;
+    }
+    // A failed status means no answer to judge.
+    if response.get(12..16)? != [0, 0, 0, 0] {
+        return None;
+    }
+    // A NEGOTIATE response's body always declares a size of 65.
+    if response.get(68..70)? != [65, 0] {
+        return None;
+    }
+    let mode = u16::from_le_bytes([*response.get(70)?, *response.get(71)?]);
+    let dialect = u16::from_le_bytes([*response.get(72)?, *response.get(73)?]);
+    let version = match dialect {
+        0x0202 => "2.0.2",
+        0x0210 => "2.1",
+        0x0300 => "3.0",
+        0x0302 => "3.0.2",
+        0x0311 => "3.1.1",
+        _ => "2 or later",
+    };
+    let signing = if mode & 0x02 != 0 {
+        "signing required"
+    } else {
+        "signing not required"
+    };
+    Some(format!("SMB {version}, {signing}"))
+}
+
+async fn smb_security(stream: &mut TcpStream) -> Option<String> {
+    let mut response = vec![0u8; 512];
+    let exchange = async {
+        stream.write_all(&smb_negotiate()).await?;
+        stream.read(&mut response).await
+    };
+    let length = timeout(PATIENCE, exchange).await.ok()?.ok()?;
+    response.truncate(length);
+    smb_banner(&response)
 }
 
 type SecureStream = tokio_rustls::client::TlsStream<TcpStream>;
@@ -307,5 +435,56 @@ mod tests {
         assert_eq!(readable(3306, b"J\0"), None);
         let refused = b"\x17\0\0\0\xff\x6a\x04Host '10.0.0.9' is not allowed";
         assert_eq!(readable(3306, refused), None);
+    }
+
+    #[test]
+    fn asks_file_sharing_about_signing_only() {
+        let request = smb_negotiate();
+        let length = u32::from_be_bytes([0, request[1], request[2], request[3]]) as usize;
+        assert_eq!(length, request.len() - 4);
+        assert_eq!(&request[4..8], b"\xfeSMB");
+        assert_eq!(&request[16..18], &[0, 0], "NEGOTIATE, nothing else");
+
+        let response = |mode: u16, dialect: u16, status: u8| {
+            let mut bytes = vec![0, 0, 0, 0x80];
+            bytes.extend_from_slice(b"\xfeSMB");
+            bytes.extend_from_slice(&[64, 0, 0, 0, status, 0, 0, 0]);
+            bytes.resize(68, 0);
+            bytes.extend_from_slice(&65u16.to_le_bytes());
+            bytes.extend_from_slice(&mode.to_le_bytes());
+            bytes.extend_from_slice(&dialect.to_le_bytes());
+            bytes
+        };
+        assert_eq!(
+            smb_banner(&response(1, 0x0302, 0)).as_deref(),
+            Some("SMB 3.0.2, signing not required")
+        );
+        assert_eq!(
+            smb_banner(&response(3, 0x0210, 0)).as_deref(),
+            Some("SMB 2.1, signing required")
+        );
+        assert_eq!(smb_banner(&response(1, 0x0302, 0x22)), None, "an error");
+        let mut other = response(1, 0x0302, 0);
+        other[68] = 9;
+        assert_eq!(smb_banner(&other), None, "not a NEGOTIATE response");
+        assert_eq!(smb_banner(b"\x83\0\0\x01\x8f"), None);
+    }
+
+    #[test]
+    fn recognizes_databases_that_answer_without_a_password() {
+        let elastic = "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\r\n{\n  \"name\" : \"node-1\",\n  \"version\" : {\n    \"number\" : \"7.10.2\"\n  },\n  \"tagline\" : \"You Know, for Search\"\n}";
+        let page = parse(elastic).unwrap();
+        assert_eq!(
+            page.product.as_deref(),
+            Some("Elasticsearch 7.10.2 (answers without a password)")
+        );
+        let couch = "HTTP/1.1 200 OK\r\n\r\n{\"couchdb\":\"Welcome\",\"version\":\"3.3.2\"}";
+        assert_eq!(
+            parse(couch).unwrap().product.as_deref(),
+            Some("CouchDB 3.3.2 (answers without a password)")
+        );
+        let locked = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic\r\n\r\n{\"tagline\":\"You Know, for Search\"}";
+        let page = parse(locked).unwrap();
+        assert!(page.product.is_none() && page.asks_for_login);
     }
 }

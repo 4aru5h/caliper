@@ -155,7 +155,11 @@ impl VulnDatabase {
                 continue;
             };
             let title = text(&record["title"]).unwrap_or_else(|| id.clone());
-            let cve = text(&record["cve"]).filter(|cve| !cve.is_empty());
+            // Only a well-formed identifier, so a report never cites a
+            // placeholder such as "N/A" or "CVE-pending" as a CVE.
+            let cve = text(&record["cve"])
+                .map(|cve| cve.trim().to_ascii_uppercase())
+                .filter(|cve| is_cve(cve));
             let cvss = record["cvss"]["vector"].as_str().and_then(|vector| {
                 let normalized = vector.replace("CVSS:3.0/", "CVSS:3.1/");
                 normalized.parse::<BaseVector>().ok()
@@ -244,6 +248,38 @@ impl VulnDatabase {
     }
 }
 
+/// Whether `text` is a CVE identifier: `CVE-`, a year, and 4 or more digits.
+pub fn is_cve(text: &str) -> bool {
+    let mut parts = text.split('-');
+    let (Some("CVE"), Some(year), Some(number), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    year.len() == 4 && digits(year) && number.len() >= 4 && digits(number)
+}
+
+impl VersionRange {
+    /// The range in words, such as "from 1.0 through 2.3.4".
+    pub fn describe(&self) -> String {
+        let from = self.from.as_ref().map(|from| match self.from_inclusive {
+            true => format!("from {from}"),
+            false => format!("after {from}"),
+        });
+        let to = self.to.as_ref().map(|to| match self.to_inclusive {
+            true => format!("through {to}"),
+            false => format!("before {to}"),
+        });
+        match (from, to) {
+            (Some(from), Some(to)) => format!("{from} {to}"),
+            (Some(from), None) => format!("{from} on"),
+            (None, Some(to)) => format!("every version {to}"),
+            (None, None) => "every version".to_owned(),
+        }
+    }
+}
+
 fn range(value: &serde_json::Value) -> Option<VersionRange> {
     let bound = |name: &str| {
         value[name]
@@ -258,8 +294,9 @@ fn range(value: &serde_json::Value) -> Option<VersionRange> {
         to: bound("to_version"),
         to_inclusive: value["to_inclusive"].as_bool().unwrap_or(true),
     };
-    // A record that names no versions at all would match everything.
-    (value.get("from_version").is_some() || value.get("to_version").is_some()).then_some(range)
+    // A record that names no versions at all, or only `*` on both sides,
+    // would match every version ever released.
+    (range.from.is_some() || range.to.is_some()).then_some(range)
 }
 
 type Cached = Option<(PathBuf, SystemTime, Arc<VulnDatabase>)>;
@@ -288,16 +325,45 @@ pub fn installed_database() -> Option<Arc<VulnDatabase>> {
 }
 
 /// Software with known vulnerabilities.
-#[derive(Default)]
 pub struct VulnerableSoftwareCheck {
     /// Used instead of the installed data, for tests.
     pub database: Option<Arc<VulnDatabase>>,
+    /// Reads the installed data. The file holds tens of thousands of
+    /// advisories, so it is read only when WordPress was found.
+    load: fn() -> Option<Arc<VulnDatabase>>,
+}
+
+impl Default for VulnerableSoftwareCheck {
+    fn default() -> Self {
+        Self {
+            database: None,
+            load: installed_database,
+        }
+    }
 }
 
 impl VulnerableSoftwareCheck {
-    fn database(&self) -> Option<Arc<VulnDatabase>> {
-        self.database.clone().or_else(installed_database)
+    /// The check with `database` in place of the installed data.
+    pub fn with_database(database: Arc<VulnDatabase>) -> Self {
+        Self {
+            database: Some(database),
+            ..Self::default()
+        }
     }
+
+    fn database(&self) -> Option<Arc<VulnDatabase>> {
+        self.database.clone().or_else(self.load)
+    }
+}
+
+/// Whether the scan found WordPress itself, or any of its plugins or themes.
+fn found_wordpress(scan: &ScanSnapshot) -> bool {
+    scan.software.iter().any(|software| {
+        matches!(
+            software.kind,
+            SoftwareKind::WordPress | SoftwareKind::WordPressPlugin | SoftwareKind::WordPressTheme
+        )
+    })
 }
 
 fn display_name(software: &Software, database: Option<&VulnDatabase>) -> String {
@@ -336,6 +402,10 @@ impl Check for VulnerableSoftwareCheck {
     }
 
     fn run(&self, _target: &ScanTarget, scan: &ScanSnapshot) -> Vec<Finding> {
+        // Before the data is read: most sites aren't WordPress.
+        if !found_wordpress(scan) {
+            return Vec::new();
+        }
         let Some(database) = self.database() else {
             return Vec::new();
         };
@@ -393,6 +463,22 @@ impl Check for VulnerableSoftwareCheck {
                 software.seen_at.clone(),
                 format!("Version {version}, from {}", software.how),
             ));
+            // Each match with the range it fell in and where it is described.
+            for advisory in advisories.iter().take(5) {
+                let Some(range) = advisory.ranges.iter().find(|range| range.contains(version))
+                else {
+                    continue;
+                };
+                let id = advisory.cve.as_deref().unwrap_or(&advisory.title);
+                finding.evidence.push(Evidence::automated(
+                    software.seen_at.clone(),
+                    format!(
+                        "{id}: version {version} is in the affected range ({}); {}",
+                        range.describe(),
+                        advisory.reference
+                    ),
+                ));
+            }
             findings.push(finding);
         }
         findings
@@ -654,6 +740,7 @@ mod tests {
             software,
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         }
     }
 
@@ -672,13 +759,44 @@ mod tests {
         }
     }
 
+    static LOADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    /// Counts reads of the data, and finds none installed.
+    fn counted_load() -> Option<Arc<VulnDatabase>> {
+        LOADS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        None
+    }
+
+    #[test]
+    fn a_site_without_wordpress_never_reads_the_vulnerability_data() {
+        use std::sync::atomic::Ordering;
+        let check = VulnerableSoftwareCheck {
+            database: None,
+            load: counted_load,
+        };
+        let server = Software {
+            kind: SoftwareKind::Technology,
+            ..plugin("apache", "2.4.49", None)
+        };
+        for software in [Vec::new(), vec![server]] {
+            assert!(check.run(&target(), &scan(software, Vec::new())).is_empty());
+        }
+        assert_eq!(LOADS.load(Ordering::SeqCst), 0, "the file was never opened");
+
+        let wordpress = scan(vec![plugin("contact-form-7", "5.3.1", None)], Vec::new());
+        check.run(&target(), &wordpress);
+        assert_eq!(
+            LOADS.load(Ordering::SeqCst),
+            1,
+            "read once WordPress is found"
+        );
+    }
+
     #[test]
     fn matches_versions_against_the_feed() {
         let database = Arc::new(VulnDatabase::from_wordfence(&feed(), Utc::now()));
         assert_eq!(database.advisory_count(), 2);
-        let check = VulnerableSoftwareCheck {
-            database: Some(database.clone()),
-        };
+        let check = VulnerableSoftwareCheck::with_database(database.clone());
         let findings = check.run(
             &target(),
             &scan(
@@ -798,5 +916,64 @@ mod tests {
         }]);
         let database = VulnDatabase::from_wordfence(&feed, Utc::now());
         assert_eq!(database.advisory_count(), 0);
+    }
+
+    #[test]
+    fn wildcard_ranges_and_malformed_cves_are_refused() {
+        let feed = serde_json::json!([
+            {
+                "id": "wild", "title": "Applies to everything?",
+                "software": [{"type": "plugin", "slug": "a", "affected_versions": {
+                    "*": {"from_version": "*", "to_version": "*"},
+                    "blank": {"from_version": " ", "to_version": ""}
+                }}],
+                "cve": "CVE-2024-11111"
+            },
+            {
+                "id": "odd", "title": "Odd identifiers",
+                "software": [{"type": "plugin", "slug": "b", "affected_versions": {
+                    "x": {"from_version": "*", "to_version": "2.0", "to_inclusive": false}
+                }}],
+                "cve": "CVE-pending"
+            }
+        ]);
+        let database = VulnDatabase::from_wordfence(&feed, Utc::now());
+        assert_eq!(
+            database.advisory_count(),
+            1,
+            "the wildcard-only record is skipped"
+        );
+        let matched = database.affecting(SoftwareKind::WordPressPlugin, "b", "1.0");
+        assert_eq!(matched[0].cve, None);
+        for (text, valid) in [
+            ("CVE-2021-44228", true),
+            ("CVE-2024-123456", true),
+            ("CVE-21-44228", false),
+            ("CVE-2021-442", false),
+            ("CVE-2021-44228x", false),
+            ("N/A", false),
+            ("CVE-2021-4422-8", false),
+        ] {
+            assert_eq!(is_cve(text), valid, "{text}");
+        }
+    }
+
+    #[test]
+    fn evidence_names_the_version_its_range_and_the_advisory() {
+        let database = Arc::new(VulnDatabase::from_wordfence(&feed(), Utc::now()));
+        let check = VulnerableSoftwareCheck::with_database(database);
+        let findings = check.run(
+            &target(),
+            &scan(vec![plugin("contact-form-7", "4.9", None)], Vec::new()),
+        );
+        let details: Vec<&str> = findings[0]
+            .evidence
+            .iter()
+            .map(|e| e.detail.as_str())
+            .collect();
+        assert!(details.contains(
+            &"CVE-2020-35489: version 4.9 is in the affected range (every version through 5.3.1); https://example.org/advisory/1"
+        ), "{details:?}");
+        assert!(details.iter().any(|detail| detail.contains("(every version before 5.0); https://www.wordfence.com/threat-intel/vulnerabilities/id/2")), "{details:?}");
     }
 }

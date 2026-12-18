@@ -107,6 +107,82 @@ fn is_dynamic_font_stylesheet(url: &Url, kind: ResourceKind) -> bool {
             .is_some_and(|h| h.eq_ignore_ascii_case("fonts.googleapis.com"))
 }
 
+/// Scripts and styles loaded from another site whose domain no longer
+/// exists, so that anyone could register it and serve their own code to
+/// this site's visitors. Which domains don't exist is asked of DNS before
+/// the checks run, see `ScanSnapshot::discovered`.
+pub struct UnregisteredHostCheck;
+
+impl Check for UnregisteredHostCheck {
+    fn id(&self) -> &'static str {
+        "subresources.unregistered-host"
+    }
+
+    fn run(&self, _target: &ScanTarget, scan: &ScanSnapshot) -> Vec<Finding> {
+        let gone = &scan.discovered.unregistered_hosts;
+        if gone.is_empty() {
+            return Vec::new();
+        }
+        let mut evidence: Vec<Evidence> = Vec::new();
+        let mut scripts = false;
+        for page in scan
+            .pages
+            .iter()
+            .filter(|p| p.kind == ResourceKind::Document)
+        {
+            for sub in &page.subresources {
+                let Some(host) = sub.url.host_str() else {
+                    continue;
+                };
+                let host = host.trim_end_matches('.').to_ascii_lowercase();
+                if !gone.contains(&host)
+                    || evidence
+                        .iter()
+                        .any(|e| e.location == sub.url.clone().into())
+                {
+                    continue;
+                }
+                scripts |= sub.kind == ResourceKind::Script;
+                // The evidence is the resource itself, so that a recheck can
+                // tell when pages stop loading it.
+                evidence.push(Evidence::automated(
+                    sub.url.clone(),
+                    format!(
+                        "Loaded as a {} by {}; DNS says `{host}`'s domain doesn't exist",
+                        if sub.kind == ResourceKind::Script {
+                            "script"
+                        } else {
+                            "style sheet"
+                        },
+                        page.url
+                    ),
+                ));
+            }
+        }
+        if evidence.is_empty() {
+            return Vec::new();
+        }
+        let mut f = Finding::automated(
+            self.id(),
+            None,
+            "Pages load code from a domain that anyone can register",
+        );
+        f.description = "Pages load a script or style sheet from another site whose domain no longer \
+            exists. Whoever registers it next can serve their own code to every visitor, with full \
+            control of the page: they can read what visitors type, including passwords and card \
+            details. Expired domains of old analytics, widget and CDN services are bought for exactly this."
+            .into();
+        f.cwe = Some(829);
+        f.cvss = parse_cvss(if scripts {
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:N"
+        } else {
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+        });
+        f.evidence = evidence;
+        vec![f]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -163,6 +239,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
 
         let findings = SubresourceCheck.run(&target, &snap);
@@ -173,5 +250,58 @@ mod tests {
                 .detail
                 .contains("thirdparty.cdn.test")
         );
+    }
+
+    #[test]
+    fn flags_scripts_from_domains_that_no_longer_exist() {
+        use caliper_core::{Authorization, CrawledPage, Subresource};
+        use chrono::Utc;
+        let target = ScanTarget::new(
+            Url::parse("https://shop.example/").unwrap(),
+            Authorization::now("Test", None).unwrap(),
+        )
+        .unwrap();
+        let sub = |url: &str, kind| Subresource {
+            url: Url::parse(url).unwrap(),
+            kind,
+            integrity: None,
+        };
+        let page = CrawledPage {
+            url: Url::parse("https://shop.example/").unwrap(),
+            status: 200,
+            kind: ResourceKind::Document,
+            headers: Vec::new(),
+            body: String::new(),
+            title: None,
+            forms: Vec::new(),
+            subresources: vec![
+                sub("https://cdn.old-widget.example/w.js", ResourceKind::Script),
+                sub("https://cdn.jsdelivr.net/npm/a.js", ResourceKind::Script),
+            ],
+        };
+        let mut scan = ScanSnapshot {
+            started_at: Utc::now(),
+            finished_at: Utc::now(),
+            pages: vec![page],
+            tls: None,
+            cors_probed: false,
+            coverage_warnings: Vec::new(),
+            software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
+            authenticated: false,
+        };
+        assert!(UnregisteredHostCheck.run(&target, &scan).is_empty());
+        scan.discovered.unregistered_hosts = vec!["cdn.old-widget.example".into()];
+        let found = UnregisteredHostCheck.run(&target, &scan);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].evidence.len(), 1);
+        assert_eq!(
+            found[0].evidence[0].location,
+            Url::parse("https://cdn.old-widget.example/w.js")
+                .unwrap()
+                .into()
+        );
+        assert_eq!(found[0].severity(), caliper_core::cvss::Severity::Critical);
     }
 }

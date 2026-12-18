@@ -80,6 +80,10 @@ pub struct NetworkRequest {
 pub struct RecheckRequest {
     pub authorized_by: String,
     pub auth_ref: Option<String>,
+    /// A session to check with, as for a scan. Without one, findings that
+    /// an authenticated scan saw stay "not rechecked".
+    #[serde(skip)]
+    pub credentials: Option<caliper_crawler::Credentials>,
 }
 
 #[derive(Debug, Clone)]
@@ -148,6 +152,7 @@ impl NetworkRequest {
 #[derive(Debug, Clone)]
 pub struct RecheckJob {
     places: Vec<Place>,
+    credentials: Option<caliper_crawler::Credentials>,
 }
 
 #[derive(Debug, Clone)]
@@ -184,15 +189,36 @@ impl RecheckRequest {
             }
             places.push(match asset {
                 Asset::Website(website) => {
-                    let urls: BTreeSet<_> = seen
+                    let mut urls: BTreeSet<_> = seen
                         .into_iter()
                         .filter_map(Location::web)
                         .cloned()
                         .collect();
+                    // A script on another site is judged by the pages that
+                    // load it, so those are fetched again too.
+                    if let Some(scan) = &website.scan {
+                        let outside: Vec<url::Url> = urls
+                            .iter()
+                            .filter(|url| !website.target.in_scope(url))
+                            .cloned()
+                            .collect();
+                        for page in &scan.pages {
+                            if page
+                                .subresources
+                                .iter()
+                                .any(|resource| outside.contains(&resource.url))
+                            {
+                                urls.insert(page.url.clone());
+                            }
+                        }
+                    }
                     let website = Website {
                         target: website.target.reauthorized(authorization.clone()),
                         ..website.clone()
                     };
+                    if let Some(credentials) = &self.credentials {
+                        credentials.check_target(&website.target)?;
+                    }
                     Place::Website(Box::new(website), urls.into_iter().collect())
                 }
                 Asset::Domain(domain) => {
@@ -210,7 +236,7 @@ impl RecheckRequest {
                         selectors: domain.selectors.clone(),
                         subdomains: false,
                         known_subdomains: earlier.map(|scan| scan.subdomains.clone()),
-                        check_takeovers: open("dns.takeover"),
+                        check_takeovers: open("dns.takeover") || open("dns.dangling"),
                         include_subdomains: open("subdomains."),
                         lookalikes: open("dns.lookalike"),
                         authorization: authorization.clone(),
@@ -233,7 +259,10 @@ impl RecheckRequest {
         if places.is_empty() {
             return Err(ScanError::NothingToRecheck);
         }
-        Ok(RecheckJob { places })
+        Ok(RecheckJob {
+            places,
+            credentials: self.credentials,
+        })
     }
 }
 
@@ -321,14 +350,47 @@ impl Job {
         Ok(results)
     }
 
+    /// Runs two jobs side by side, such as an audit's website and domain
+    /// checks, which ask different servers. Progress from both goes to
+    /// `on_progress`. The results come back in the order given, so saving
+    /// them one after the other gives the same project however the work
+    /// interleaved.
+    pub async fn run_pair(
+        first: &Job,
+        second: &Job,
+        on_progress: OnProgress<'_>,
+    ) -> (Result<Results, ScanError>, Result<Results, ScanError>) {
+        let shared = std::sync::Mutex::new(on_progress);
+        let report = |event: JobProgress| {
+            let mut on_progress = shared
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            on_progress(event);
+        };
+        let (mut to_first, mut to_second) = (report, report);
+        tokio::join!(first.run(&mut to_first), second.run(&mut to_second))
+    }
+
     async fn look(&self, on_progress: OnProgress<'_>) -> Result<Results, ScanError> {
         match self {
             Self::Website(scan) => {
-                let mut watch = |event| on_progress(JobProgress::Crawl(event));
-                let snapshot = scan.crawl(&mut watch).await?;
+                let credentials = scan.credentials();
+                let mut watch = |event| on_progress(crate::redact::progress(event, credentials));
+                let mut snapshot = scan.crawl(&mut watch).await?;
+                let hosts = third_party_hosts(scan.target(), &snapshot);
+                if !hosts.is_empty()
+                    && let Ok(resolver) = SystemResolver::new()
+                {
+                    on_progress(JobProgress::Step(
+                        "Checking that the sites its scripts come from still exist".to_owned(),
+                    ));
+                    let (gone, checked) = unregistered_hosts(hosts, &resolver).await;
+                    snapshot.discovered.unregistered_hosts = gone;
+                    snapshot.discovered.dns_checked_hosts = checked;
+                }
                 on_progress(JobProgress::Step("Checking what was found".to_owned()));
                 let target = scan.target().clone();
-                Ok(Results::one(audit(target, snapshot).await))
+                Ok(Results::one(audit(target, snapshot, credentials).await?))
             }
             Self::Domain(job) => {
                 let resolver = SystemResolver::new()?;
@@ -387,19 +449,97 @@ impl Results {
     }
 }
 
+/// Other sites that the pages load scripts or styles from, whose registered
+/// domain doesn't exist in DNS. Only DNS is asked, and only about those
+/// domains' name servers, never the sites themselves.
+///
+/// Returns the hosts whose domain doesn't exist, and every host that DNS gave
+/// a clear answer about, so that a recheck can tell a fixed one.
+pub async fn unregistered_hosts(
+    hosts: Vec<String>,
+    resolver: &impl Resolve,
+) -> (Vec<String>, Vec<String>) {
+    use caliper_core::{DnsAnswer, RecordKind};
+    // `None` when DNS didn't answer.
+    let mut asked: Vec<(String, Option<bool>)> = Vec::new();
+    let mut unregistered = Vec::new();
+    let mut checked = Vec::new();
+    for host in hosts {
+        let domain = caliper_recon::registered(&host).to_owned();
+        let gone = match asked.iter().find(|(known, _)| *known == domain) {
+            Some((_, gone)) => *gone,
+            None => {
+                if asked.len() >= 30 {
+                    break;
+                }
+                let gone = match resolver.lookup(&domain, RecordKind::Ns).await {
+                    DnsAnswer::NoSuchName => Some(true),
+                    DnsAnswer::Records(_) | DnsAnswer::NoRecords => Some(false),
+                    DnsAnswer::Failed => None,
+                };
+                asked.push((domain, gone));
+                gone
+            }
+        };
+        if let Some(gone) = gone {
+            checked.push(host.clone());
+            if gone {
+                unregistered.push(host);
+            }
+        }
+    }
+    (unregistered, checked)
+}
+
+/// The other sites that pages load scripts or styles from.
+fn third_party_hosts(target: &ScanTarget, snapshot: &caliper_core::ScanSnapshot) -> Vec<String> {
+    use caliper_core::ResourceKind;
+    let mut hosts: Vec<String> = Vec::new();
+    for page in &snapshot.pages {
+        for resource in &page.subresources {
+            if !matches!(
+                resource.kind,
+                ResourceKind::Script | ResourceKind::Stylesheet
+            ) || target.in_scope(&resource.url)
+            {
+                continue;
+            }
+            let Some(host) = resource.url.host_str() else {
+                continue;
+            };
+            let host = host.trim_end_matches('.').to_ascii_lowercase();
+            if host.parse::<std::net::IpAddr>().is_err()
+                && host.contains('.')
+                && !hosts.contains(&host)
+            {
+                hosts.push(host);
+            }
+        }
+    }
+    hosts
+}
+
 /// Runs the website checks on another thread, as a large site takes a while.
+/// After an authenticated scan, the session is then removed from everything
+/// that will be saved or shown.
 async fn audit(
     target: ScanTarget,
     snapshot: caliper_core::ScanSnapshot,
-) -> (AssetScan, Vec<Finding>) {
+    credentials: Option<&caliper_crawler::Credentials>,
+) -> Result<(AssetScan, Vec<Finding>), ScanError> {
     let audit = tokio::task::spawn_blocking(move || {
         let findings = caliper_auditor::run_all(&target, &snapshot);
         (AssetScan::Website(target, snapshot), findings)
     });
-    match audit.await {
+    let (mut scan, mut findings) = match audit.await {
         Ok(results) => results,
         Err(error) => std::panic::resume_unwind(error.into_panic()),
+    };
+    if let Some(credentials) = credentials {
+        crate::redact::scrub_results(&mut scan, &mut findings, credentials)
+            .map_err(|_| ScanError::Redaction)?;
     }
+    Ok((scan, findings))
 }
 
 /// Says which sources a domain check asks, and what it visits, as the plan
@@ -461,7 +601,7 @@ impl RecheckJob {
         };
         for place in &self.places {
             on_progress(JobProgress::Step(place.name()));
-            match place.look(on_progress).await {
+            match place.look(on_progress, self.credentials.as_ref()).await {
                 Ok(scan) => results.scans.push(scan),
                 // The other assets can still be checked.
                 Err(error) => results.warnings.push(format!("{}: {error}", place.name())),
@@ -478,18 +618,35 @@ impl Place {
     async fn look(
         &self,
         on_progress: OnProgress<'_>,
+        credentials: Option<&caliper_crawler::Credentials>,
     ) -> Result<(AssetScan, Vec<Finding>), ScanError> {
         match self {
             Self::Website(website, urls) => {
-                let mut watch = |event| on_progress(JobProgress::Crawl(event));
-                let options = CrawlOptions::default();
+                let mut watch = |event| on_progress(crate::redact::progress(event, credentials));
+                let options = CrawlOptions {
+                    credentials: credentials.cloned(),
+                    ..CrawlOptions::default()
+                };
                 let urls = urls.iter().cloned();
                 let earlier = website.scan.as_ref();
-                let scan = revisit(&website.target, &options, urls, earlier, &mut watch).await?;
+                let mut scan =
+                    revisit(&website.target, &options, urls, earlier, &mut watch).await?;
                 if scan.pages.is_empty() {
                     return Err(ScanError::Unreachable);
                 }
-                Ok(audit(website.target.clone(), scan).await)
+                // Ask DNS again about script domains that were gone, so
+                // the finding is confirmed or shown fixed.
+                if earlier.is_some_and(|scan| !scan.discovered.unregistered_hosts.is_empty()) {
+                    let hosts = third_party_hosts(&website.target, &scan);
+                    if !hosts.is_empty()
+                        && let Ok(resolver) = SystemResolver::new()
+                    {
+                        let (gone, checked) = unregistered_hosts(hosts, &resolver).await;
+                        scan.discovered.unregistered_hosts = gone;
+                        scan.discovered.dns_checked_hosts = checked;
+                    }
+                }
+                audit(website.target.clone(), scan, credentials).await
             }
             Self::Domain(job) => job.run_with(&SystemResolver::new()?).await,
             Self::Network(range, ports, authorization) => {
@@ -515,6 +672,50 @@ impl Place {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn asks_dns_only_about_the_domains_of_other_sites_scripts() {
+        use caliper_core::{DnsAnswer, RecordKind};
+        struct Fake(std::sync::Mutex<Vec<String>>);
+        impl Resolve for Fake {
+            async fn lookup(&self, name: &str, kind: RecordKind) -> DnsAnswer {
+                assert_eq!(kind, RecordKind::Ns);
+                self.0.lock().unwrap().push(name.to_owned());
+                if name == "old-widget.example" {
+                    DnsAnswer::NoSuchName
+                } else if name == "flaky.example" {
+                    DnsAnswer::Failed
+                } else {
+                    DnsAnswer::Records(vec!["ns1.host.example.".into()])
+                }
+            }
+        }
+        let fake = Fake(Default::default());
+        let hosts = vec![
+            "cdn.old-widget.example".to_owned(),
+            "static.old-widget.example".to_owned(),
+            "cdn.jsdelivr.net".to_owned(),
+            "cdn.flaky.example".to_owned(),
+        ];
+        let (gone, checked) = unregistered_hosts(hosts, &fake).await;
+        assert_eq!(
+            gone,
+            ["cdn.old-widget.example", "static.old-widget.example"]
+        );
+        assert_eq!(
+            checked,
+            [
+                "cdn.old-widget.example",
+                "static.old-widget.example",
+                "cdn.jsdelivr.net"
+            ],
+            "no answer is no proof either way"
+        );
+        assert_eq!(
+            *fake.0.lock().unwrap(),
+            ["old-widget.example", "jsdelivr.net", "flaky.example"]
+        );
+    }
 
     #[test]
     fn the_progress_names_only_the_sources_asked() {
@@ -601,6 +802,7 @@ mod tests {
         let request = || RecheckRequest {
             authorized_by: "Second Person".to_owned(),
             auth_ref: None,
+            credentials: None,
         };
         let job = Job::Recheck(request().prepare(&project).unwrap());
         let results = job.run(&mut |_| {}).await.unwrap();
@@ -625,8 +827,168 @@ mod tests {
         let blank = RecheckRequest {
             authorized_by: " ".to_owned(),
             auth_ref: None,
+            credentials: None,
         };
         assert!(blank.prepare(&project).is_err());
+    }
+
+    /// Two slow sites that count how many of their home pages are being
+    /// answered at once.
+    async fn slow_sites() -> (
+        String,
+        String,
+        std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    ) {
+        use axum::response::Html;
+        use axum::routing::get;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let open = std::sync::Arc::new(AtomicUsize::new(0));
+        let most = std::sync::Arc::new(AtomicUsize::new(0));
+        let mut urls = Vec::new();
+        for _ in 0..2 {
+            let (open, most) = (open.clone(), most.clone());
+            let home = get(move || {
+                let (open, most) = (open.clone(), most.clone());
+                async move {
+                    let now = open.fetch_add(1, Ordering::SeqCst) + 1;
+                    most.fetch_max(now, Ordering::SeqCst);
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                    open.fetch_sub(1, Ordering::SeqCst);
+                    Html("<p>home</p>")
+                }
+            });
+            let site = axum::Router::new().route("/", home);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            tokio::spawn(async move { axum::serve(listener, site).await.unwrap() });
+            urls.push(format!("http://{address}/"));
+        }
+        (urls.remove(0), urls.remove(0), most)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn an_audits_two_parts_run_side_by_side_and_save_in_order() {
+        let (first_url, second_url, most) = slow_sites().await;
+        let job = |url: &str, add| {
+            let request = crate::scan::ScanRequest {
+                url: url.to_owned(),
+                authorized_by: "Test Auditor".to_owned(),
+                delay_ms: 1,
+                probe_files: false,
+                fetch_scripts: false,
+                api_checks: false,
+                wordpress_lookup: false,
+                add_to_project: add,
+                ..crate::scan::ScanRequest::default()
+            };
+            Job::Website(Box::new(request.prepare().unwrap()))
+        };
+        let (first, second) = (job(&first_url, false), job(&second_url, true));
+        let mut events = 0usize;
+        let (a, b) = Job::run_pair(&first, &second, &mut |_| events += 1).await;
+        assert_eq!(
+            most.load(std::sync::atomic::Ordering::SeqCst),
+            2,
+            "both home pages were being answered at once"
+        );
+        assert!(events > 0, "progress from both reaches the one callback");
+
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("audit.caliper.json");
+        first.save(&path, a.unwrap()).unwrap();
+        let project = second.save(&path, b.unwrap()).unwrap();
+        let sites: Vec<String> = project
+            .websites
+            .iter()
+            .map(|site| site.target.base_url().to_string())
+            .collect();
+        assert_eq!(sites, [first_url, second_url], "saved in the order given");
+    }
+
+    /// A single-page app that answers every address with its page, except
+    /// one real file; and a site whose "not found" page is a debug page.
+    #[tokio::test]
+    async fn copies_of_the_not_found_page_are_dropped_without_hiding_real_problems() {
+        use axum::http::StatusCode;
+        use axum::response::{Html, IntoResponse};
+        use axum::routing::get;
+        const SHELL: &str = "<!doctype html><html><head><title>Shop</title></head>\
+            <body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>";
+        let spa = axum::Router::new()
+            .route(
+                "/.env",
+                get(|| async { "APP_ENV=production\nDB_PASSWORD=correct-horse\n" }),
+            )
+            .fallback(get(|| async { Html(SHELL) }));
+        const DEBUG: &str = "<html><body><h1>Whoops, looks like something went wrong.</h1>\
+            <pre>Illuminate\\Database\\QueryException in /var/www/app/Http/Kernel.php</pre>\
+            <p>Stack trace: #0 /var/www/vendor/laravel/framework</p></body></html>";
+        let debug = axum::Router::new()
+            .route("/", get(|| async { Html("<p>home</p>") }))
+            .fallback(get(|| async {
+                (StatusCode::NOT_FOUND, Html(DEBUG)).into_response()
+            }));
+        let mut urls = Vec::new();
+        for site in [spa, debug] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            tokio::spawn(async move { axum::serve(listener, site).await.unwrap() });
+            urls.push(format!("http://{address}/"));
+        }
+        let scan = async |url: &str| {
+            let request = crate::scan::ScanRequest {
+                url: url.to_owned(),
+                authorized_by: "Test Auditor".to_owned(),
+                delay_ms: 1,
+                fetch_scripts: false,
+                wordpress_lookup: false,
+                ..crate::scan::ScanRequest::default()
+            };
+            let job = Job::Website(Box::new(request.prepare().unwrap()));
+            let mut results = job.run(&mut |_| {}).await.unwrap();
+            let (scan, findings) = results.scans.remove(0);
+            let AssetScan::Website(_, snapshot) = scan else {
+                panic!("a website scan");
+            };
+            let kinds: Vec<String> = findings.iter().map(|f| f.kind().to_owned()).collect();
+            (snapshot, kinds)
+        };
+
+        let (snapshot, kinds) = scan(&urls[0]).await;
+        let exposure: Vec<_> = kinds
+            .iter()
+            .filter(|k| k.starts_with("exposure."))
+            .collect();
+        assert_eq!(exposure, ["exposure.files#env"], "{kinds:?}");
+        let copies = snapshot
+            .pages
+            .iter()
+            .filter(|page| page.kind == caliper_core::ResourceKind::Other)
+            .filter(|page| page.status == 200 && page.body.is_empty())
+            .count();
+        assert!(copies >= 40, "only {copies} copies were dropped");
+        let missing = snapshot
+            .pages
+            .iter()
+            .find(|page| page.url.path() == "/caliper-missing-page-check")
+            .unwrap();
+        assert!(!missing.body.is_empty());
+
+        let (snapshot, kinds) = scan(&urls[1]).await;
+        assert!(
+            kinds
+                .iter()
+                .any(|kind| kind == "exposure.debug-errors#laravel"),
+            "{kinds:?}"
+        );
+        assert!(
+            snapshot
+                .pages
+                .iter()
+                .filter(|page| page.status == 404)
+                .all(|page| !page.body.is_empty()),
+            "a debug page is never treated as a copy"
+        );
     }
 
     /// A WordPress site that left its settings file public, and that answers
@@ -831,5 +1193,133 @@ mod tests {
                 .any(|route| route == "/api/orders")
         );
         assert_eq!(scan.discovered.graphql.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_echoed_session_is_never_saved_shown_or_reported() {
+        use axum::http::HeaderMap;
+        use axum::response::IntoResponse;
+        use axum::routing::get;
+        const TOKEN: &str = "tok_engine_SECRET_999";
+        const COOKIE: &str = "cookie-engine-777";
+        let signed_in = |headers: &HeaderMap| {
+            headers
+                .get("authorization")
+                .is_some_and(|value| value.as_bytes() == format!("Bearer {TOKEN}").as_bytes())
+        };
+        let home = get(move |headers: HeaderMap| async move {
+            if !signed_in(&headers) {
+                return ([("location", "/login")], axum::http::StatusCode::FOUND).into_response();
+            }
+            (
+                [
+                    ("content-type", "text/html"),
+                    ("x-echo", "Bearer tok_engine_SECRET_999"),
+                    ("set-cookie", "sid=cookie-engine-777; Path=/"),
+                ],
+                format!(
+                    "<title>Hello {TOKEN}</title><a href='/hop'>h</a>\
+                     <script>window.__INITIAL_STATE__={{\"session\":\"{TOKEN}\",\"c\":\"{COOKIE}\"}}</script>"
+                ),
+            )
+                .into_response()
+        });
+        let hop = get(|| async {
+            (
+                [("location", "/?session=tok_engine_SECRET_999")],
+                axum::http::StatusCode::FOUND,
+            )
+        });
+        let site = axum::Router::new().route("/", home).route("/hop", hop);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, site).await.unwrap() });
+
+        let credentials = caliper_crawler::Credentials::new(
+            Some(&format!("Authorization: Bearer {TOKEN}")),
+            Some(&format!("sid={COOKIE}")),
+        )
+        .unwrap();
+        let request = crate::scan::ScanRequest {
+            url: format!("http://{address}/"),
+            authorized_by: "Test Auditor".to_owned(),
+            delay_ms: 1,
+            wordpress_lookup: false,
+            credentials: credentials.clone(),
+            ..crate::scan::ScanRequest::default()
+        };
+        let shown = format!("{request:?}");
+        let job = Job::Website(Box::new(request.prepare().unwrap()));
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("site.caliper.json");
+        let mut events = Vec::new();
+        let results = job
+            .run(&mut |event| events.push(format!("{event:?}")))
+            .await
+            .unwrap();
+        let shown = format!("{shown} {job:?} {results:?} {}", events.join(" "));
+        let project = job.save(&path, results).unwrap();
+        let saved = std::fs::read_to_string(&path).unwrap();
+        let report = caliper_reporter::render_html(
+            &project,
+            chrono::Utc::now(),
+            caliper_reporter::Style::Technical,
+        );
+        let sarif = caliper_reporter::render_sarif(&project);
+        for (place, text) in [
+            ("the project file", &saved),
+            ("debug output and progress", &shown),
+            ("the report", &report),
+            ("SARIF", &sarif),
+        ] {
+            assert!(
+                !text.contains("SECRET_999") && !text.contains("engine-777"),
+                "the session leaked into {place}"
+            );
+        }
+        let scan = project.websites[0].scan.as_ref().unwrap();
+        assert!(scan.authenticated);
+        assert_eq!(scan.pages[0].status, 200, "the scan was signed in");
+        assert!(
+            saved.contains("REDACTED-CREDENTIAL"),
+            "echoes were replaced"
+        );
+        assert!(report.contains("Signed in"));
+
+        // Logged out, the site redirects to the login form: nothing the
+        // signed-in scan saw can be marked fixed by that.
+        let open = project.findings.len();
+        assert!(open > 0);
+        let recheck = RecheckRequest {
+            authorized_by: "Test Auditor".to_owned(),
+            ..RecheckRequest::default()
+        };
+        let job = Job::Recheck(recheck.prepare(&project).unwrap());
+        let results = job.run(&mut |_| {}).await.unwrap();
+        let project = job.save(&path, results).unwrap();
+        assert!(
+            project
+                .findings
+                .iter()
+                .all(|f| f.presence != Presence::Gone),
+            "{:?}",
+            project
+                .findings
+                .iter()
+                .map(|f| (&f.id, f.presence))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn credentials_for_a_plain_http_site_are_refused() {
+        let request = crate::scan::ScanRequest {
+            url: "http://shop.example.com/".to_owned(),
+            authorized_by: "Test Auditor".to_owned(),
+            credentials: caliper_crawler::Credentials::new(Some("X-Api-Key: abcdef123"), None)
+                .unwrap(),
+            ..crate::scan::ScanRequest::default()
+        };
+        assert!(matches!(request.prepare(), Err(ScanError::Credentials(_))));
     }
 }

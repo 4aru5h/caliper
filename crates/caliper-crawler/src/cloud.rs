@@ -1,6 +1,6 @@
 //! Cloud storage and databases that the site's own pages and scripts refer
 //! to: Firebase Realtime Database, Amazon S3, Google Cloud Storage, Azure Blob
-//! Storage and Supabase.
+//! Storage, Firebase Storage and Supabase.
 //!
 //! These are the only addresses outside the scope that Caliper ever asks
 //! anything, and only because the site itself sends every visitor's browser
@@ -32,6 +32,9 @@ pub enum Kind {
     S3,
     GoogleCloudStorage,
     AzureBlob,
+    /// The storage bucket of a Firebase project, asked through Firebase's
+    /// own API, which obeys the project's storage rules.
+    FirebaseStorage,
     /// Only noted: its keys are checked in the code, never used.
     Supabase,
 }
@@ -49,7 +52,13 @@ static S3_PATH: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid pattern")
 });
 static GCS: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)https?://(?:storage\.googleapis\.com/([a-z0-9][a-z0-9._-]{1,61}[a-z0-9])|([a-z0-9][a-z0-9._-]{1,61}[a-z0-9])\.storage\.googleapis\.com)\b")
+    Regex::new(r"(?i)(?:https?://(?:storage\.googleapis\.com|storage\.cloud\.google\.com)/([a-z0-9][a-z0-9._-]{1,61}[a-z0-9])|https?://([a-z0-9][a-z0-9._-]{1,61}[a-z0-9])\.storage\.googleapis\.com|\bgs://([a-z0-9][a-z0-9._-]{1,61}[a-z0-9]))\b")
+        .expect("valid pattern")
+});
+/// Firebase Storage, by its API address or the `storageBucket` of a
+/// Firebase configuration.
+static FIREBASE_STORAGE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)(?:https://firebasestorage\.googleapis\.com/v0/b/([a-z0-9][a-z0-9._-]{1,61}[a-z0-9])/|\bstorageBucket["']?\s*:\s*["']([a-z0-9][a-z0-9-]{0,61}\.(?:appspot\.com|firebasestorage\.app))["'])"#)
         .expect("valid pattern")
 });
 static AZURE: LazyLock<Regex> = LazyLock::new(|| {
@@ -115,10 +124,28 @@ pub fn services(pages: &[CrawledPage]) -> Vec<Service> {
                 });
             }
         }
+        for capture in FIREBASE_STORAGE.captures_iter(&text) {
+            let bucket = capture
+                .get(1)
+                .or_else(|| capture.get(2))
+                .map(|bucket| bucket.as_str().to_ascii_lowercase());
+            let Some(bucket) = bucket else { continue };
+            let address = format!("https://firebasestorage.googleapis.com/v0/b/{bucket}/o");
+            if let Ok(address) = Url::parse(&address) {
+                let mut probe = address.clone();
+                probe.set_query(Some("maxResults=5"));
+                add(Service {
+                    kind: Kind::FirebaseStorage,
+                    address,
+                    probe: Some(probe),
+                });
+            }
+        }
         for capture in GCS.captures_iter(&text) {
             let bucket = capture
                 .get(1)
                 .or_else(|| capture.get(2))
+                .or_else(|| capture.get(3))
                 .map(|bucket| bucket.as_str().to_ascii_lowercase());
             let Some(bucket) = bucket else { continue };
             if let Ok(address) = Url::parse(&format!("https://storage.googleapis.com/{bucket}/")) {
@@ -227,5 +254,28 @@ mod tests {
         let supabase = services(&[script("https://abcdefghijklmnopqrst.supabase.co")]);
         assert_eq!(supabase[0].kind, Kind::Supabase);
         assert_eq!(supabase[0].probe, None);
+    }
+
+    #[test]
+    fn finds_firebase_storage_and_every_way_of_naming_a_google_bucket() {
+        let page = script(
+            r#"const firebaseConfig={apiKey:"AIzaSyA-not-a-secret",storageBucket:"shop-prod.appspot.com"};
+               u="https://firebasestorage.googleapis.com/v0/b/shop-media.firebasestorage.app/o/a.png?alt=media";
+               v="https://storage.cloud.google.com/shop-exports/x.csv"; w='gs://shop-backups/db.gz';"#,
+        );
+        let found = services(&[page]);
+        let pairs: Vec<_> = found
+            .iter()
+            .map(|s| (s.kind, s.probe.as_ref().unwrap().as_str().to_owned()))
+            .collect();
+        assert_eq!(
+            pairs,
+            [
+                (Kind::FirebaseStorage, "https://firebasestorage.googleapis.com/v0/b/shop-prod.appspot.com/o?maxResults=5".to_owned()),
+                (Kind::FirebaseStorage, "https://firebasestorage.googleapis.com/v0/b/shop-media.firebasestorage.app/o?maxResults=5".to_owned()),
+                (Kind::GoogleCloudStorage, "https://storage.googleapis.com/shop-exports/?max-keys=5".to_owned()),
+                (Kind::GoogleCloudStorage, "https://storage.googleapis.com/shop-backups/?max-keys=5".to_owned()),
+            ]
+        );
     }
 }

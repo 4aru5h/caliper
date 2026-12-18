@@ -59,6 +59,75 @@ struct Permission {
     auth_ref: Option<String>,
 }
 
+/// A session for an authenticated scan. Give it through the environment
+/// variables when you can, which keeps it out of your shell history.
+#[derive(Debug, Default, Args)]
+struct Session {
+    /// A request header carrying a session for the site, as `Name: value`,
+    /// such as `Authorization: Bearer …`. Sent only to the site's own
+    /// addresses over HTTPS, and never saved, printed or reported. Defaults
+    /// to the CALIPER_AUTH_HEADER environment variable.
+    #[arg(long, value_name = "HEADER", value_parser = secret)]
+    auth_header: Option<Secret>,
+
+    /// Session cookies for the site, as `name=value; other=value`, sent and
+    /// kept out of the results as the header is. Defaults to the
+    /// CALIPER_AUTH_COOKIE environment variable.
+    #[arg(long, value_name = "COOKIES", value_parser = secret)]
+    cookie: Option<Secret>,
+}
+
+/// A value never shown, even in debug output.
+#[derive(Clone)]
+struct Secret(String);
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[redacted]")
+    }
+}
+
+fn secret(text: &str) -> Result<Secret, String> {
+    Ok(Secret(text.to_owned()))
+}
+
+impl Session {
+    fn is_default(&self) -> bool {
+        self.auth_header.is_none() && self.cookie.is_none()
+    }
+
+    /// The flags, or else the environment variables.
+    fn credentials(&self) -> Result<Option<caliper_crawler::Credentials>, String> {
+        self.credentials_from(|name| std::env::var(name).ok())
+    }
+
+    fn credentials_from(
+        &self,
+        env: impl Fn(&str) -> Option<String>,
+    ) -> Result<Option<caliper_crawler::Credentials>, String> {
+        let header = match &self.auth_header {
+            Some(Secret(text)) => Some(text.clone()),
+            None => env("CALIPER_AUTH_HEADER"),
+        };
+        let cookie = match &self.cookie {
+            Some(Secret(text)) => Some(text.clone()),
+            None => env("CALIPER_AUTH_COOKIE"),
+        };
+        caliper_crawler::Credentials::new(header.as_deref(), cookie.as_deref())
+            .map_err(|error| format!("the session for an authenticated scan: {error}"))
+    }
+}
+
+/// Says that a scan carries a session, without showing it.
+fn announce_session(credentials: Option<&caliper_crawler::Credentials>, origin: &str) {
+    if credentials.is_some() {
+        ui::warning(&format!(
+            "Scanning signed in: the session is sent only to {} over HTTPS and is not saved",
+            ui::clean(origin)
+        ));
+    }
+}
+
 /// Which project the results go in.
 #[derive(Debug, Args)]
 struct Destination {
@@ -90,6 +159,9 @@ struct ScanOptions {
     #[command(flatten)]
     destination: Destination,
 
+    #[command(flatten)]
+    session: Session,
+
     /// Another address to include in the scan (repeatable).
     #[arg(long = "allow-origin")]
     extra_origins: Vec<String>,
@@ -105,6 +177,12 @@ struct ScanOptions {
     /// Delay between requests in milliseconds.
     #[arg(long, default_value_t = 250)]
     delay_ms: u64,
+
+    /// Requests in flight at once, from 1 to 16 (more counts as 16). Each
+    /// still waits for the delay, so this doesn't ask the site any faster;
+    /// it only stops slow answers from holding the others up.
+    #[arg(long, default_value_t = caliper_crawler::DEFAULT_CONCURRENCY)]
+    concurrency: usize,
 
     /// Skip JavaScript files, and the checks for keys and libraries in them.
     #[arg(long)]
@@ -168,6 +246,7 @@ impl ScanOptions {
         let Self {
             permission,
             destination,
+            session,
             extra_origins,
             max_pages,
             max_depth,
@@ -177,9 +256,11 @@ impl ScanOptions {
             no_wordpress_lookup,
             no_api_checks,
             deep,
+            concurrency,
         } = self;
         permission.authorized_by.is_none()
             && permission.auth_ref.is_none()
+            && session.is_default()
             && destination.out.is_none()
             && !destination.add
             && destination.client.is_none()
@@ -190,6 +271,7 @@ impl ScanOptions {
             && !*no_wordpress_lookup
             && !*no_api_checks
             && !*deep
+            && *concurrency == caliper_crawler::DEFAULT_CONCURRENCY
     }
 }
 
@@ -230,6 +312,12 @@ enum Commands {
         /// Export a report right after the audit (.pdf, .html or .sarif).
         #[arg(long)]
         report: Option<PathBuf>,
+
+        /// Also scan up to N of the domain's live subdomain websites in full
+        /// (at most 10). Visits the subdomains first, so it needs permission
+        /// for the domain and all its subdomains.
+        #[arg(long, value_name = "N", default_value_t = 0)]
+        audit_subdomains: usize,
 
         #[command(flatten)]
         opts: ScanOptions,
@@ -286,6 +374,9 @@ enum Commands {
 
         #[command(flatten)]
         permission: Permission,
+
+        #[command(flatten)]
+        session: Session,
     },
 
     /// Export a report. It is in plain language unless you add `--nerd`.
@@ -305,6 +396,11 @@ enum Commands {
         /// this month).
         #[arg(long, value_name = "MONTH", num_args = 0..=1, conflicts_with = "nerd")]
         monthly: Option<Option<Month>>,
+
+        /// The verification certificate: the score before and after, every
+        /// finding a later scan found fixed, and a SHA-256 digest of it all.
+        #[arg(long, conflicts_with = "monthly")]
+        proof: bool,
     },
 
     /// List a project's findings, numbered for `confirm` and `dismiss`.
@@ -394,6 +490,16 @@ enum Commands {
         /// was downloaded some other way, instead of downloading it.
         #[arg(long)]
         kev_from_file: Option<PathBuf>,
+
+        /// Install release dates saved by another Caliper (its
+        /// eol-data.json), instead of asking endoflife.date.
+        #[arg(long)]
+        eol_from_file: Option<PathBuf>,
+
+        /// Install server vulnerabilities saved by another Caliper (its
+        /// stack-vulnerabilities.json), instead of asking OSV.
+        #[arg(long)]
+        stack_from_file: Option<PathBuf>,
     },
 
     /// Set what reports say about the client and you. Without options, shows it.
@@ -415,6 +521,31 @@ enum Commands {
         /// How the client can reach you.
         #[arg(long)]
         contact: Option<String>,
+    },
+
+    /// Set your agency's branding, which every new project takes for its
+    /// reports. Without options, shows it.
+    Config {
+        /// Your name or your company's, as reports say "prepared by".
+        #[arg(long = "by")]
+        prepared_by: Option<String>,
+
+        /// How clients can reach you.
+        #[arg(long)]
+        contact: Option<String>,
+
+        /// Your logo: a PNG, JPEG or SVG file of at most 512 KB. It is
+        /// embedded, so the file can move afterwards.
+        #[arg(long, value_name = "FILE")]
+        logo: Option<PathBuf>,
+
+        /// Show the saved branding (the default without other options).
+        #[arg(long)]
+        show: bool,
+
+        /// Remove the saved branding.
+        #[arg(long, conflicts_with_all = ["prepared_by", "contact", "logo"])]
+        clear: bool,
     },
 
     /// Write a month's notes for the owner report. Without options, shows them.
@@ -457,6 +588,7 @@ async fn main() -> ExitCode {
             no_subdomains,
             reach,
             report,
+            audit_subdomains,
             opts,
         }) => {
             run_audit(
@@ -464,7 +596,7 @@ async fn main() -> ExitCode {
                 ports,
                 network,
                 selectors,
-                (!no_subdomains, reach),
+                (!no_subdomains, reach, audit_subdomains),
                 report,
                 opts,
                 nerd,
@@ -499,14 +631,17 @@ async fn main() -> ExitCode {
         Some(Commands::Recheck {
             project,
             permission,
-        }) => run_recheck(&project, permission, nerd).await,
+            session,
+        }) => run_recheck(&project, permission, &session, nerd).await,
         Some(Commands::Report {
             project,
             out,
             format,
             monthly,
+            proof,
         }) => {
             let kind = match monthly {
+                _ if proof => ReportKind::Proof,
                 Some(month) => {
                     ReportKind::Owner(month.unwrap_or_else(|| Month::of(Local::now().date_naive())))
                 }
@@ -549,7 +684,12 @@ async fn main() -> ExitCode {
             wordfence_key,
             from_file,
             kev_from_file,
-        }) => run_update_data(wordfence_key, from_file, kev_from_file).await,
+            eol_from_file,
+            stack_from_file,
+        }) => {
+            let files = (kev_from_file, eol_from_file, stack_from_file);
+            run_update_data(wordfence_key, from_file, files).await
+        }
         Some(Commands::Set {
             project,
             client,
@@ -557,6 +697,13 @@ async fn main() -> ExitCode {
             prepared_by,
             contact,
         }) => run_set(&project, client, title, prepared_by, contact),
+        Some(Commands::Config {
+            prepared_by,
+            contact,
+            logo,
+            show: _,
+            clear,
+        }) => run_config(prepared_by, contact, logo, clear),
         Some(Commands::Notes {
             project,
             month,
@@ -604,7 +751,7 @@ async fn run_audit(
     scan_ports: bool,
     extra_network: Option<String>,
     selectors: Vec<String>,
-    (subdomains, reach): (bool, DomainReach),
+    (subdomains, mut reach, audit_subdomains): (bool, DomainReach, usize),
     report_out: Option<PathBuf>,
     opts: ScanOptions,
     nerd: bool,
@@ -612,6 +759,22 @@ async fn run_audit(
     let url = parse_address(&raw_target).map_err(|error| error.to_string())?;
     let host = url.host_str().unwrap_or_default().to_owned();
     let domain = raw_target.parse::<caliper_core::DomainName>().ok();
+    let max = caliper_engine::audit::MAX_AUDITED_SUBDOMAINS;
+    if audit_subdomains > max {
+        return Err(format!(
+            "--audit-subdomains can scan at most {max} subdomains"
+        ));
+    }
+    if audit_subdomains > 0 && domain.is_none() {
+        return Err("--audit-subdomains needs a domain name, not an address".to_owned());
+    }
+    if audit_subdomains > 0 && !subdomains {
+        return Err("--audit-subdomains finds subdomains in the public list of certificates, so it can't be used with --no-subdomains".to_owned());
+    }
+    // Live subdomains are found by visiting them, under the same permission.
+    if audit_subdomains > 0 {
+        reach.include_subdomains = true;
+    }
 
     let mut network_ranges: Vec<String> = Vec::new();
     if scan_ports {
@@ -641,10 +804,14 @@ async fn run_audit(
         name,
     } = opts.destination;
     let out = out.unwrap_or_else(|| caliper_engine::scan::project_file_name(&url));
+    let session = opts.session.credentials()?;
 
-    let make_web = |authorized_by: String| {
+    // The session goes to the site given only, never to subdomains found
+    // later, which are other sites.
+    let make_site = |site: String, authorized_by: String, add_to_project: bool, signed_in: bool| {
+        let credentials = if signed_in { session.clone() } else { None };
         ScanRequest {
-            url: raw_target.clone(),
+            url: site,
             authorized_by,
             auth_ref: opts.permission.auth_ref.clone(),
             client: client.clone(),
@@ -658,11 +825,14 @@ async fn run_audit(
             wordpress_lookup: !opts.no_wordpress_lookup,
             api_checks: !opts.no_api_checks,
             deep: opts.deep,
-            add_to_project: add,
+            concurrency: opts.concurrency,
+            add_to_project,
+            credentials,
         }
         .prepare()
         .map(|scan| Job::Website(Box::new(scan)))
     };
+    let make_web = |authorized_by: String| make_site(raw_target.clone(), authorized_by, add, true);
 
     // Validate all stages and destination file before asking for authorization.
     let check_web = make_web("not asked yet".to_owned()).map_err(|error| error.to_string())?;
@@ -705,23 +875,25 @@ async fn run_audit(
     let mut scope_parts = vec![url.to_string()];
     if let Some(domain) = &domain {
         scope_parts.push(format!("domain {}", reach.describe(domain.as_str())));
+        if audit_subdomains > 0 {
+            scope_parts.push(format!(
+                "full website scans of up to {audit_subdomains} live subdomains"
+            ));
+        }
     }
     for range in &network_ranges {
         scope_parts.push(format!("ports on {range}"));
     }
     let scope_desc = scope_parts.join(", ");
+    announce_session(session.as_ref(), &url.origin().ascii_serialization());
     let authorized_by = authorized(opts.permission.authorized_by.as_deref(), &scope_desc)?;
 
-    // 1. Website crawl & posture audit
+    // 1 & 2. The website crawl and the domain's email and DNS checks ask
+    // different servers, so they run side by side. Results are saved
+    // website first, then domain, as before.
     let web_job = make_web(authorized_by.clone()).map_err(|error| error.to_string())?;
-    let web_results = run_job(&web_job, nerd).await?;
-    let mut final_project = web_job
-        .save(&out, web_results)
-        .map_err(|error| error.to_string())?;
-
-    // 2. Passive domain & email recon (when target is a domain name, not a raw IP/localhost)
-    if let Some(domain) = &domain {
-        let recon_job = Job::Domain(
+    let recon_job = match &domain {
+        Some(domain) => Some(Job::Domain(
             ReconRequest {
                 domain: domain.to_string(),
                 selectors,
@@ -737,15 +909,58 @@ async fn run_audit(
             }
             .prepare()
             .map_err(|error| error.to_string())?,
-        );
-        match run_job(&recon_job, nerd).await {
+        )),
+        None => None,
+    };
+    let (web_results, recon_results) = match &recon_job {
+        Some(recon_job) => {
+            let (web, recon) = run_job_pair(&web_job, recon_job, nerd).await?;
+            (web?, Some(recon))
+        }
+        None => (run_job(&web_job, nerd).await?, None),
+    };
+    let mut final_project = web_job
+        .save(&out, web_results)
+        .map_err(|error| error.to_string())?;
+    if let (Some(recon_job), Some(results)) = (recon_job, recon_results) {
+        match results {
             Ok(results) => {
                 final_project = recon_job
                     .save(&out, results)
                     .map_err(|error| error.to_string())?;
             }
-            Err(error) if error == "stopped" => return Err(error),
             Err(error) => ui::warning(&format!("Domain recon skipped: {error}")),
+        }
+    }
+
+    // Full scans of the live subdomain websites the domain check visited,
+    // one after another, added to the same project.
+    if audit_subdomains > 0
+        && let Some(domain) = &domain
+    {
+        let recon = final_project
+            .domains
+            .iter()
+            .find(|known| known.name == *domain)
+            .and_then(|known| known.scan.as_ref());
+        let sites = recon.map_or_else(Vec::new, |scan| {
+            caliper_engine::audit::live_subdomain_sites(scan, domain, &host, audit_subdomains)
+        });
+        if sites.is_empty() {
+            ui::warning("No live subdomain websites were found to scan");
+        }
+        for site in sites {
+            let site_job = make_site(site.to_string(), authorized_by.clone(), true, false)
+                .map_err(|error| error.to_string())?;
+            match run_job(&site_job, nerd).await {
+                Ok(results) => {
+                    final_project = site_job
+                        .save(&out, results)
+                        .map_err(|error| error.to_string())?;
+                }
+                Err(error) if error == "stopped" => return Err(error),
+                Err(error) => ui::warning(&format!("Scan of {site} skipped: {error}")),
+            }
         }
     }
 
@@ -797,6 +1012,7 @@ async fn run_scan(url: String, opts: ScanOptions, nerd: bool) -> Result<(), Stri
         name,
     } = opts.destination;
     let target = parse_address(&url).map_err(|error| error.to_string())?;
+    let session = opts.session.credentials()?;
     let build = |authorized_by| {
         let scan = ScanRequest {
             url: url.clone(),
@@ -813,12 +1029,15 @@ async fn run_scan(url: String, opts: ScanOptions, nerd: bool) -> Result<(), Stri
             wordpress_lookup: !opts.no_wordpress_lookup,
             api_checks: !opts.no_api_checks,
             deep: opts.deep,
+            concurrency: opts.concurrency,
             add_to_project: add,
+            credentials: session.clone(),
         }
         .prepare()?;
         Ok(Job::Website(Box::new(scan)))
     };
     let asked = opts.permission.authorized_by.as_deref();
+    announce_session(session.as_ref(), &target.origin().ascii_serialization());
     run_new(build, target.as_str(), asked, out, nerd).await
 }
 
@@ -898,7 +1117,13 @@ async fn run_new(
     Ok(())
 }
 
-async fn run_recheck(path: &Path, permission: Permission, nerd: bool) -> Result<(), String> {
+async fn run_recheck(
+    path: &Path,
+    permission: Permission,
+    session: &Session,
+    nerd: bool,
+) -> Result<(), String> {
+    let credentials = session.credentials()?;
     let load = || {
         AssessmentProject::load(path)
             .map_err(|error| format!("failed to load {}: {error}", path.display()))
@@ -907,11 +1132,17 @@ async fn run_recheck(path: &Path, permission: Permission, nerd: bool) -> Result<
     let request = |authorized_by| RecheckRequest {
         authorized_by,
         auth_ref: permission.auth_ref.clone(),
+        credentials: credentials.clone(),
     };
     // Reports that there is nothing to do before asking for authorization.
     let check = request("not asked yet".to_owned()).prepare(&before);
     let target = check.map_err(|error| error.to_string())?;
     let target = Job::Recheck(target).target();
+    if credentials.is_some() {
+        ui::warning(
+            "Rechecking signed in: the session is sent only to the sites' own HTTPS addresses and is not saved",
+        );
+    }
     let authorized_by = authorized(permission.authorized_by.as_deref(), &target)?;
     let job = request(authorized_by)
         .prepare(&before)
@@ -959,19 +1190,75 @@ async fn run_job(job: &Job, nerd: bool) -> Result<Results, String> {
     let Some(results) = results else {
         return Err("stopped".to_owned());
     };
-    let results = results.map_err(|error| match &error {
-        ScanError::RedirectedOutOfScope { destination } => format!(
-            "{error} with `--allow-origin {}`",
-            destination.origin().ascii_serialization()
-        ),
-        _ => error.to_string(),
-    })?;
+    let results = results.map_err(describe_scan_error)?;
     ui::success(&format!(
         "Scanned {target} in {:.1}s{}",
         elapsed.as_secs_f64(),
         counts.describe()
     ));
     Ok(results)
+}
+
+/// Runs two jobs side by side under one spinner. The outer error is only
+/// "stopped"; each job's own result is given back for the caller to judge.
+async fn run_job_pair(
+    first: &Job,
+    second: &Job,
+    nerd: bool,
+) -> Result<(Result<Results, String>, Result<Results, String>), String> {
+    let (first_target, second_target) = (first.target(), second.target());
+    let target = format!("{first_target} and {second_target}");
+    let spinner = ui::Spinner::start(&format!("Scanning {target}"));
+    let mut counts = Counts::default();
+    let mut on_progress = |event| show_progress(&spinner, &mut counts, &target, event, nerd);
+    let results = tokio::select! {
+        results = Job::run_pair(first, second, &mut on_progress) => Some(results),
+        _ = tokio::signal::ctrl_c() => None,
+    };
+    let elapsed = spinner.elapsed();
+    spinner.finish();
+    let Some((first, second)) = results else {
+        return Err("stopped".to_owned());
+    };
+    let (first, second) = (
+        first.map_err(describe_scan_error),
+        second.map_err(describe_scan_error),
+    );
+    // Only what succeeded is called scanned; the caller reports a failure.
+    if let Some(scanned) = succeeded(&first_target, &second_target, first.is_ok(), second.is_ok()) {
+        // The counts are the first job's pages, so they mean nothing if it failed.
+        let counts = if first.is_ok() {
+            counts.describe()
+        } else {
+            String::new()
+        };
+        ui::success(&format!(
+            "Scanned {scanned} in {:.1}s{counts}",
+            elapsed.as_secs_f64(),
+        ));
+    }
+    Ok((first, second))
+}
+
+/// What to call scanned after two jobs ran side by side, given which
+/// succeeded. `None` if neither did.
+fn succeeded(first: &str, second: &str, first_ok: bool, second_ok: bool) -> Option<String> {
+    match (first_ok, second_ok) {
+        (true, true) => Some(format!("{first} and {second}")),
+        (true, false) => Some(first.to_owned()),
+        (false, true) => Some(second.to_owned()),
+        (false, false) => None,
+    }
+}
+
+fn describe_scan_error(error: ScanError) -> String {
+    match &error {
+        ScanError::RedirectedOutOfScope { destination } => format!(
+            "{error} with `--allow-origin {}`",
+            destination.origin().ascii_serialization()
+        ),
+        _ => error.to_string(),
+    }
 }
 
 /// What a scan has looked at so far.
@@ -1231,10 +1518,15 @@ fn overview() {
         "notes <project>",
         "Write this month's notes for the owner report",
     );
+    command(
+        "config --by ... --logo ...",
+        "Set your branding for every new project",
+    );
     anstream::println!("\n{}", heading("Report"));
     command("report <project> -o <file>", "Export a PDF or HTML report");
     command("  --nerd", "the technical report");
     command("  --monthly", "this month's one page for the owner");
+    command("  --proof", "the verification certificate after fixes");
     anstream::println!("\n{}", heading("Options"));
     command("--nerd", "Show every technical detail");
     command(
@@ -1254,6 +1546,7 @@ fn overview() {
 enum ReportKind {
     Full(Style),
     Owner(Month),
+    Proof,
 }
 
 async fn run_report(
@@ -1287,6 +1580,12 @@ async fn run_report(
     };
     written?;
     ui::success(&format!("Wrote {}", out.display()));
+    if matches!(kind, ReportKind::Proof) {
+        println!(
+            "  Verification digest (SHA-256): {}",
+            caliper_reporter::proof_digest(&project)
+        );
+    }
     Ok(())
 }
 
@@ -1300,6 +1599,7 @@ async fn write_report(
     let html = || match kind {
         ReportKind::Full(style) => caliper_reporter::render_html(project, now, style),
         ReportKind::Owner(month) => caliper_reporter::render_owner(project, month, now),
+        ReportKind::Proof => caliper_reporter::render_proof(project, now),
     };
     match format {
         ReportFormat::Html => {
@@ -1483,10 +1783,67 @@ fn run_delete(path: &Path, numbers: &[usize]) -> Result<(), String> {
 async fn run_update_data(
     key: Option<String>,
     file: Option<PathBuf>,
-    kev_file: Option<PathBuf>,
+    (kev_file, eol_file, stack_file): (Option<PathBuf>, Option<PathBuf>, Option<PathBuf>),
 ) -> Result<(), String> {
-    use caliper_engine::{kev_data, wordpress_data};
+    use caliper_engine::{kev_data, stack_data, wordpress_data};
     let mut failures = Vec::new();
+
+    // Release dates and server vulnerabilities, both public and keyless.
+    let eol = match eol_file {
+        Some(file) => stack_data::import_eol(&file),
+        None => {
+            let spinner =
+                ui::Spinner::start("Downloading release support dates from endoflife.date");
+            let installed = tokio::select! {
+                installed = stack_data::download_eol() => Some(installed),
+                _ = tokio::signal::ctrl_c() => None,
+            };
+            spinner.finish();
+            installed.ok_or("stopped")?
+        }
+    };
+    match eol {
+        Ok(installed) => {
+            ui::success(&format!(
+                "Installed support dates for {} release series of {} products",
+                installed.entries, installed.products
+            ));
+            if !installed.missing.is_empty() {
+                println!(
+                    "Not available, so the built-in dates are used for: {}",
+                    installed.missing.join(", ")
+                );
+            }
+            println!("Saved to {}", installed.path.display());
+        }
+        Err(error) => failures.push(format!("release dates: {error}")),
+    }
+    let stack = match stack_file {
+        Some(file) => stack_data::import_stack(&file),
+        None => {
+            let spinner =
+                ui::Spinner::start("Downloading server software vulnerabilities from OSV");
+            let installed = tokio::select! {
+                installed = stack_data::download_stack() => Some(installed),
+                _ = tokio::signal::ctrl_c() => None,
+            };
+            spinner.finish();
+            installed.ok_or("stopped")?
+        }
+    };
+    match stack {
+        Ok(installed) => {
+            ui::success(&format!(
+                "Installed {} vulnerabilities in {} server products and frameworks",
+                installed.entries, installed.products
+            ));
+            if !installed.missing.is_empty() {
+                println!("Not available: {}", installed.missing.join(", "));
+            }
+            println!("Saved to {}", installed.path.display());
+        }
+        Err(error) => failures.push(format!("server vulnerabilities: {error}")),
+    }
 
     let kev = match kev_file {
         Some(file) => kev_data::import(&file),
@@ -1552,6 +1909,76 @@ async fn run_update_data(
     } else {
         Err(failures.join("; "))
     }
+}
+
+/// Saves or shows the agency's branding.
+fn run_config(
+    prepared_by: Option<String>,
+    contact: Option<String>,
+    logo: Option<PathBuf>,
+    clear: bool,
+) -> Result<(), String> {
+    use caliper_engine::profile::{self, Profile};
+    let file = profile::path();
+    if clear {
+        if Profile::clear(&file)? {
+            ui::success("Removed the saved branding");
+        } else {
+            ui::success("There was no saved branding");
+        }
+        return Ok(());
+    }
+    let mut saved = Profile::load_from(&file)?.unwrap_or_default();
+    if prepared_by.is_some() || contact.is_some() || logo.is_some() {
+        if let Some(prepared_by) = prepared_by {
+            saved.prepared_by = prepared_by.trim().to_owned();
+        }
+        if let Some(contact) = contact {
+            saved.contact = contact.trim().to_owned();
+        }
+        if let Some(logo) = logo {
+            saved.logo = Some(profile::logo_from_file(&logo)?);
+        }
+        saved.save_to(&file)?;
+        ui::success("Saved. New projects will use this branding.");
+    }
+    let paint = ui::Paint::auto();
+    let logo = saved.logo.as_deref().map(|logo| {
+        let kind = logo
+            .strip_prefix("data:image/")
+            .and_then(|rest| rest.split(';').next())
+            .unwrap_or("image")
+            .replace("svg+xml", "SVG")
+            .to_ascii_uppercase();
+        let size = caliper_reporter::logo_size(logo).unwrap_or(0);
+        format!("{kind}, {} KB", size.div_ceil(1024))
+    });
+    for (label, value) in [
+        (
+            "by",
+            Some(saved.prepared_by.clone()).filter(|v| !v.is_empty()),
+        ),
+        (
+            "contact",
+            Some(saved.contact.clone()).filter(|v| !v.is_empty()),
+        ),
+        ("logo", logo),
+    ] {
+        let value = match value {
+            Some(value) => ui::clean(&value),
+            None => paint.paint(ui::DIM, "not set"),
+        };
+        anstream::println!(
+            "  {}  {value}",
+            paint.paint(ui::DIM, &format!("{label:<8}"))
+        );
+    }
+    anstream::println!(
+        "  {}  {}",
+        paint.paint(ui::DIM, &format!("{:<8}", "file")),
+        paint.paint(ui::DIM, &file.display().to_string())
+    );
+    Ok(())
 }
 
 fn run_set(
@@ -1699,6 +2126,43 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_part_of_an_audit_is_never_called_scanned() {
+        let pair = |a, b| succeeded("https://example.com/", "example.com", a, b);
+        assert_eq!(
+            pair(true, true).unwrap(),
+            "https://example.com/ and example.com"
+        );
+        assert_eq!(
+            pair(false, true).unwrap(),
+            "example.com",
+            "the website failed"
+        );
+        assert_eq!(pair(true, false).unwrap(), "https://example.com/");
+        assert_eq!(pair(false, false), None);
+    }
+
+    #[test]
+    fn subdomain_audits_take_a_count() {
+        let parsed =
+            Cli::try_parse_from(["caliper", "audit", "example.com", "--audit-subdomains", "3"]);
+        assert!(matches!(
+            parsed.unwrap().command,
+            Some(Commands::Audit {
+                audit_subdomains: 3,
+                ..
+            })
+        ));
+        let plain = Cli::try_parse_from(["caliper", "audit", "example.com"]).unwrap();
+        assert!(matches!(
+            plain.command,
+            Some(Commands::Audit {
+                audit_subdomains: 0,
+                ..
+            })
+        ));
+    }
+
+    #[test]
     fn the_monthly_report_takes_an_optional_month() {
         let monthly = |arguments: &[&str]| {
             let command = ["caliper", "report", "x", "--out", "y.pdf"];
@@ -1709,11 +2173,88 @@ mod tests {
             }
         };
         assert_eq!(monthly(&["--monthly"]), Some(None));
+        let proof = Cli::try_parse_from(["caliper", "report", "x", "--proof", "-o", "proof.pdf"]);
+        assert!(matches!(
+            proof.unwrap().command,
+            Some(Commands::Report { proof: true, .. })
+        ));
+        let both = [
+            "caliper",
+            "report",
+            "x",
+            "--proof",
+            "--monthly",
+            "-o",
+            "a.pdf",
+        ];
+        assert!(Cli::try_parse_from(both).is_err());
         let december = "2026-12".parse().unwrap();
         assert_eq!(monthly(&["--monthly", "2026-12"]), Some(Some(december)));
         for bad in [&["--monthly", "december"][..], &["--monthly", "--nerd"]] {
             assert_eq!(monthly(bad), None);
         }
+    }
+
+    #[test]
+    fn a_session_is_taken_from_flags_or_the_environment_and_never_shown() {
+        let cli = Cli::try_parse_from([
+            "caliper",
+            "scan",
+            "https://app.example.com",
+            "--auth-header",
+            "Authorization: Bearer flag-token-123456",
+            "--cookie",
+            "sid=flag-cookie-654321",
+        ])
+        .unwrap();
+        let shown = format!("{cli:?}");
+        assert!(
+            !shown.contains("flag-token") && !shown.contains("flag-cookie"),
+            "{shown}"
+        );
+        let Some(Commands::Scan { opts, .. }) = cli.command else {
+            panic!("a scan");
+        };
+        assert!(!opts.is_default());
+        let from_env = |name: &str| match name {
+            "CALIPER_AUTH_HEADER" => Some("X-Api-Key: env-key-abcdef".to_owned()),
+            "CALIPER_AUTH_COOKIE" => Some("sid=env-cookie-abcdef".to_owned()),
+            _ => None,
+        };
+        let credentials = opts.session.credentials_from(from_env).unwrap().unwrap();
+        assert!(
+            credentials.appears_in("flag-token-123456"),
+            "flags come first"
+        );
+        assert!(!credentials.appears_in("env-key-abcdef"));
+
+        let none = Session::default();
+        let credentials = none.credentials_from(from_env).unwrap().unwrap();
+        assert!(
+            credentials.appears_in("env-key-abcdef") && credentials.appears_in("env-cookie-abcdef")
+        );
+        assert!(none.credentials_from(|_| None).unwrap().is_none());
+
+        let error = Session {
+            auth_header: Some(Secret("Bearer no-name-here".into())),
+            cookie: None,
+        }
+        .credentials_from(|_| None)
+        .unwrap_err();
+        assert!(
+            !error.contains("no-name-here"),
+            "errors never repeat it: {error}"
+        );
+
+        // Recheck takes it too; and a session alone is still a scan option.
+        assert!(
+            Cli::try_parse_from(["caliper", "recheck", "x.caliper.json", "--cookie", "a=b"])
+                .is_ok()
+        );
+        assert!(
+            Cli::try_parse_from(["caliper", "--cookie", "a=bcdefg"])
+                .is_ok_and(|cli| !cli.direct_scan.opts.is_default())
+        );
     }
 
     #[tokio::test]

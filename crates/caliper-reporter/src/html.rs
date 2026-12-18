@@ -7,6 +7,8 @@ use caliper_core::{
 use chrono::{DateTime, Utc};
 use maud::{DOCTYPE, Markup, PreEscaped, html};
 
+use crate::diagram::{self, Node};
+use crate::posture;
 use crate::{reportable, web_url};
 
 /// Who the report is written for.
@@ -20,7 +22,6 @@ pub enum Style {
 
 /// Places listed for each distinct observation before the rest are counted.
 const MAX_PLACES: usize = 10;
-const MAX_PLACES_SIMPLE: usize = 3;
 
 const SEVERITIES: [Severity; 5] = [
     Severity::Critical,
@@ -45,23 +46,31 @@ pub fn render_html(
         (DOCTYPE)
         html lang="en" {
             (head(&format!("{}: {}", project.name, project.client), ""))
-            body {
-                (cover(project, generated_at))
+            body.(if style == Style::Simple { "executive" } else { "technical" }) {
+                div.watermark aria-hidden="true" { "CONFIDENTIAL" }
+                (cover(project, generated_at, style))
                 main {
                     (summary(project, &findings, style))
-                    (overview(project, &findings, style))
-                    @if !findings.is_empty() {
-                        section {
-                            h2 { "Detailed findings" }
-                            @for (index, finding) in findings.iter().enumerate() {
-                                (detail(project, index, finding, style))
+                    @if style == Style::Simple {
+                        (posture::compliance(project, &findings, style))
+                        (executive_risks(project, &findings))
+                        (fixed(project, style))
+                        (severity_scale())
+                        (scope_and_method(project))
+                    } @else {
+                        (overview(project, &findings, style))
+                        (posture::compliance(project, &findings, style))
+                        @if !findings.is_empty() {
+                            section {
+                                h2 { "Detailed findings" }
+                                @for (index, finding) in findings.iter().enumerate() {
+                                    (detail(project, index, finding, style))
+                                }
                             }
                         }
-                    }
-                    (fixed(project, style))
-                    (scope_and_method(project))
-                    (severity_scale())
-                    @if style == Style::Technical {
+                        (fixed(project, style))
+                        (scope_and_method(project))
+                        (severity_scale())
                         (dns_records(project))
                         (devices(project))
                         (connections(project))
@@ -89,21 +98,34 @@ pub(crate) fn head(title: &str, extra_style: &str) -> Markup {
     }
 }
 
-fn cover(project: &AssessmentProject, generated_at: DateTime<Utc>) -> Markup {
+fn cover(project: &AssessmentProject, generated_at: DateTime<Utc>, style: Style) -> Markup {
     let report = &project.report;
     let last_scan = project.assets().filter_map(Asset::last_scan).max();
     html! {
         header.cover {
-            div.firm {
-                @if let Some(logo) = report.logo.as_deref().filter(|logo| logo_size(logo).is_some()) {
-                    img src=(logo) alt=(report.prepared_by);
-                } @else {
-                    (report.prepared_by)
+            div.cover-top {
+                div.firm {
+                    @if let Some(logo) = report.logo.as_deref().filter(|logo| logo_size(logo).is_some()) {
+                        img src=(logo) alt=(report.prepared_by);
+                    } @else {
+                        (report.prepared_by)
+                    }
                 }
+                span.confidential-badge { "CONFIDENTIAL" }
             }
             div.title {
+                @if style == Style::Simple {
+                    p.kicker { "Executive Security Summary" }
+                }
                 h1 { (project.name) }
                 p { "Prepared for " (project.client) }
+                @if style == Style::Simple {
+                    p.intro {
+                        "A plain-language summary of externally observable security risks, ranked by "
+                        "CVSS v3.1 severity score. Full technical evidence, raw headers and affected "
+                        "addresses are provided separately in the technical report."
+                    }
+                }
             }
             dl {
                 div { dt { "Target" } dd { (asset_names(project, project.assets())) } }
@@ -111,6 +133,16 @@ fn cover(project: &AssessmentProject, generated_at: DateTime<Utc>) -> Markup {
                     div { dt { "Last scanned" } dd { (date(last_scan)) } }
                 }
                 div { dt { "Report issued" } dd { (date(generated_at)) } }
+                @if let Some(posture) = project.posture() {
+                    div {
+                        dt { "Security posture" }
+                        dd {
+                            strong { (posture.score) "/100" } ", grade "
+                            span.grade-tag.(posture::grade_class(posture.grade)) { (posture.grade.label()) }
+                            " (" (posture.grade.meaning()) ")"
+                        }
+                    }
+                }
                 @if !report.contact.trim().is_empty() {
                     div { dt { "Contact" } dd { (report.contact) } }
                 }
@@ -125,6 +157,8 @@ fn summary(project: &AssessmentProject, findings: &[&Finding], style: Style) -> 
     html! {
         section.summary {
             h2 { "Executive summary" }
+            (posture::assets(project, findings))
+            (posture::summary(project))
             @if written.is_empty() {
                 (generated_summary(project, findings, style))
             } @else {
@@ -174,9 +208,22 @@ fn attack_chains(project: &AssessmentProject, findings: &[&Finding], style: Styl
         }
         @for chain in &chains {
             @let severity = chain.severity(&project.findings);
+            @let nodes: Vec<Node<'_>> = chain
+                .members(&project.findings)
+                .filter_map(|member| {
+                    Some(Node {
+                        reference: reference(position(&member.id)?),
+                        title: title(member, style),
+                        severity: member.severity(),
+                    })
+                })
+                .collect();
             div.chain {
                 h4 { (chain.name) " " span.severity.(class(severity)) { (label(severity)) } }
                 p { (chain.impact) }
+                @if !nodes.is_empty() {
+                    (diagram::chain(&nodes, &chain.name, severity))
+                }
                 ul {
                     @for member in chain.members(&project.findings) {
                         @if let Some(index) = position(&member.id) {
@@ -386,6 +433,97 @@ fn distribution(findings: &[&Finding]) -> Markup {
     }
 }
 
+fn executive_risks(project: &AssessmentProject, findings: &[&Finding]) -> Markup {
+    if findings.is_empty() {
+        return html! {};
+    }
+    let scored: Vec<(usize, &Finding)> = findings
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.severity() != Severity::None)
+        .map(|(i, f)| (i, *f))
+        .collect();
+    let info: Vec<(usize, &Finding)> = findings
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.severity() == Severity::None)
+        .map(|(i, f)| (i, *f))
+        .collect();
+
+    html! {
+        section.risks {
+            h2 { "Identified risks" }
+            p.small {
+                "Ordered from highest to lowest CVSS v3.1 score. Full technical evidence and affected "
+                "addresses are provided in the separate technical report."
+            }
+            @for (index, finding) in &scored {
+                @let p = plain(finding);
+                @let places = finding.locations().len();
+                article.risk-card id=(reference(*index)) {
+                    div.risk-head {
+                        div.risk-title {
+                            span.id { (reference(*index)) }
+                            " "
+                            strong { (title(finding, Style::Simple)) }
+                        }
+                        span.cvss-pill.(class(finding.severity())) {
+                            (label(finding.severity()))
+                            @if finding.cvss.is_some() { " · " (finding.score()) }
+                        }
+                    }
+                    @if finding.is_known_exploited() {
+                        p.risk-kev { (exploited(finding)) }
+                    }
+                    @if let Some(p) = p {
+                        p.risk-body { (p.impact) }
+                    } @else if !finding.description.trim().is_empty() {
+                        div.risk-body { (prose(&finding.description)) }
+                    }
+                    p.risk-meta {
+                        @if let Some(name) = asset_of(project, finding) {
+                            span.mono { (name) }
+                            @if places > 0 { " · " }
+                        }
+                        @if places > 0 {
+                            (count(places, "location", "locations"))
+                        }
+                        @if let Some(status) = scan_status(project, finding) {
+                            " · " (status)
+                        }
+                    }
+                }
+            }
+            @if !info.is_empty() {
+                h3.info-heading { "Additional observations (Informational)" }
+                table.info-table {
+                    thead { tr {
+                        th scope="col" { "ID" }
+                        th scope="col" { "Observation" }
+                        th scope="col" { "Why it matters" }
+                    } }
+                    tbody {
+                        @for (index, finding) in &info {
+                            @let p = plain(finding);
+                            tr id=(reference(*index)) {
+                                td.id { (reference(*index)) }
+                                td { strong { (title(finding, Style::Simple)) } }
+                                td {
+                                    @if let Some(p) = p {
+                                        (p.impact)
+                                    } @else {
+                                        (finding.description.lines().next().unwrap_or_default())
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn overview(project: &AssessmentProject, findings: &[&Finding], style: Style) -> Markup {
     if findings.is_empty() {
         return html! {};
@@ -456,7 +594,9 @@ fn detail(project: &AssessmentProject, index: usize, finding: &Finding, style: S
                         }
                     }
                 }
-                div { dt { "Verification" } dd { (verification(finding)) } }
+                @if technical || !matches!((&finding.source, finding.status), (Source::Automated { .. }, Status::Open)) {
+                    div { dt { "Verification" } dd { (verification(finding)) } }
+                }
                 @if let Some(status) = scan_status(project, finding) {
                     div { dt { "Latest scan" } dd { (status) } }
                 }
@@ -468,7 +608,7 @@ fn detail(project: &AssessmentProject, index: usize, finding: &Finding, style: S
             }
             @if !finding.evidence.is_empty() {
                 h4 { @if technical { "Evidence" } @else { "Where" } }
-                (evidence(&finding.evidence, if technical { MAX_PLACES } else { MAX_PLACES_SIMPLE }))
+                (evidence(&finding.evidence, MAX_PLACES))
             }
             @if technical && !finding.references.is_empty() {
                 h4 { "References" }
@@ -563,8 +703,12 @@ fn scope_and_method(project: &AssessmentProject) -> Markup {
                     "An automated crawler followed links within the scope above and recorded each response. "
                     "The responses were then checked for weaknesses in transport security, HTTP headers, "
                     "cookies, cross-origin access, forms, page resources and client-side code, and for JavaScript "
-                    "libraries with published vulnerabilities. Pages that need a login, and pages that "
-                    "nothing links to, may not have been examined."
+                    "libraries with published vulnerabilities. "
+                    @if project.websites.iter().any(|site| site.scan.as_ref().is_some_and(|scan| scan.authenticated)) {
+                        "Pages that nothing links to may not have been examined."
+                    } @else {
+                        "Pages that need a login, and pages that nothing links to, may not have been examined."
+                    }
                 }
             }
             @if !project.domains.is_empty() {
@@ -627,6 +771,15 @@ fn scope(website: &Website) -> Markup {
             (authorized_by(Asset::Website(website)))
             @if let Some(scan) = &website.scan {
                 div { dt { "Responses examined" } dd { (scan.pages.len()) } }
+                @if scan.authenticated {
+                    div {
+                        dt { "Signed in" }
+                        dd {
+                            "Yes. Requests to the site carried a session the client provided, so pages "
+                            "behind the login were examined too. The session itself was not recorded."
+                        }
+                    }
+                }
                 @if !scan.cloud.is_empty() {
                     div {
                         dt { "Also asked" }
@@ -686,8 +839,12 @@ fn severity_scale() -> Markup {
     ];
     html! {
         section.scale {
-            h2 { "Severity ratings" }
-            p { "Scores follow version 3.1 of the Common Vulnerability Scoring System (CVSS)." }
+            h2 { "CVSS v3.1 severity legend" }
+            p {
+                "Scores follow version 3.1 of the Common Vulnerability Scoring System (CVSS), "
+                "the global 0.0 to 10.0 standard for rating how easily a weakness can be exploited "
+                "and how much business impact it could cause."
+            }
             table {
                 thead { tr {
                     th scope="col" { "Rating" }
@@ -738,6 +895,20 @@ fn dns_records(project: &AssessmentProject) -> Markup {
                                     || matches!(lookup.answer, DnsAnswer::Records(_))
                             }) {
                                 tr { td { (lookup.name) } td { (lookup.kind) } td { (answer(&lookup.answer)) } }
+                            }
+                        }
+                    }
+                    @if let Some(certs) = scan.certificates.as_ref().filter(|c| !c.is_empty()) {
+                        h4 { "Public certificate log summary" }
+                        dl.facts {
+                            @if !certs.issuers.is_empty() {
+                                div { dt { "Issuers observed" } dd { (certs.issuers.join(", ")) } }
+                            }
+                            @if !certs.wildcards.is_empty() {
+                                div { dt { "Wildcards" } dd.mono { (certs.wildcards.join(", ")) } }
+                            }
+                            @if certs.recent_90d > 0 {
+                                div { dt { "Issued (last 90d)" } dd { (certs.recent_90d) } }
                             }
                         }
                     }
@@ -870,7 +1041,7 @@ fn responses_examined(project: &AssessmentProject) -> Markup {
     }
 }
 
-fn reference(index: usize) -> String {
+pub(crate) fn reference(index: usize) -> String {
     format!("F-{:02}", index + 1)
 }
 
@@ -883,7 +1054,7 @@ fn severity_tag(finding: &Finding) -> Markup {
     }
 }
 
-fn label(severity: Severity) -> &'static str {
+pub(crate) fn label(severity: Severity) -> &'static str {
     match severity {
         Severity::None => "Informational",
         Severity::Low => "Low",
@@ -893,7 +1064,7 @@ fn label(severity: Severity) -> &'static str {
     }
 }
 
-fn class(severity: Severity) -> &'static str {
+pub(crate) fn class(severity: Severity) -> &'static str {
     match severity {
         Severity::None => "info",
         Severity::Low => "low",
@@ -943,13 +1114,168 @@ fn link(text: &str) -> Markup {
 }
 
 /// The size of a logo given as a `data:` URL, or `None` if reports can't show
-/// it because it isn't a PNG or JPEG.
+/// it: it isn't a PNG, JPEG or SVG image, it is larger than
+/// [`MAX_LOGO_BYTES`], or it is an SVG with anything active or remote in it
+/// (see [`svg_problem`]).
+///
+/// Logos come from project files and `profile.toml`, which anyone could
+/// have written, so they are checked here, where reports read them. An SVG
+/// shown as an image can't run scripts or load anything, and the report's
+/// content security policy blocks both anyway; this is a third line.
 pub fn logo_size(data_url: &str) -> Option<usize> {
-    ["data:image/png;base64,", "data:image/jpeg;base64,"]
+    const KINDS: [&str; 3] = [
+        "data:image/png;base64,",
+        "data:image/jpeg;base64,",
+        "data:image/svg+xml;base64,",
+    ];
+    let (kind, data) = KINDS
         .iter()
-        .find_map(|prefix| data_url.strip_prefix(prefix))
-        .and_then(|data| BASE64_STANDARD.decode(data).ok())
-        .map(|image| image.len())
+        .find_map(|prefix| Some((*prefix, data_url.strip_prefix(prefix)?)))?;
+    // Base64 is 4 characters for every 3 bytes: refuse before decoding.
+    if data.len() > MAX_LOGO_BYTES.div_ceil(3) * 4 {
+        return None;
+    }
+    let image = BASE64_STANDARD.decode(data).ok()?;
+    if image.len() > MAX_LOGO_BYTES {
+        return None;
+    }
+    if kind == KINDS[2] && svg_problem(&String::from_utf8_lossy(&image)).is_some() {
+        return None;
+    }
+    Some(image.len())
+}
+
+/// The largest logo a report embeds.
+pub const MAX_LOGO_BYTES: usize = 512 * 1024;
+
+/// Why an SVG can't be a logo, or `None` if it can: it must be an `<svg>`
+/// with no scripts, event handlers, embedded HTML, entity declarations,
+/// `xlink:href` links or remote addresses. Namespace declarations such as
+/// `xmlns="http://www.w3.org/2000/svg"` are the only addresses allowed.
+pub fn svg_problem(svg: &str) -> Option<&'static str> {
+    let text = svg.to_ascii_lowercase();
+    if !text.contains("<svg") {
+        return Some("it isn't an SVG image");
+    }
+    let banned: [(&str, &'static str); 5] = [
+        ("<script", "an SVG logo can't contain scripts"),
+        ("javascript:", "an SVG logo can't contain javascript: links"),
+        (
+            "<foreignobject",
+            "an SVG logo can't embed HTML (foreignObject)",
+        ),
+        ("<!entity", "an SVG logo can't declare entities"),
+        ("xlink:href", "an SVG logo can't link with xlink:href"),
+    ];
+    if let Some((_, why)) = banned.iter().find(|(word, _)| text.contains(word)) {
+        return Some(why);
+    }
+    if has_event_handler(&text) {
+        return Some("an SVG logo can't contain event handlers such as onload");
+    }
+    let without_namespaces = strip_namespaces(&text);
+    if without_namespaces.contains("http://") || without_namespaces.contains("https://") {
+        return Some("an SVG logo can't refer to other addresses");
+    }
+    None
+}
+
+/// Whether lowercased markup has an attribute such as `onload=`.
+fn has_event_handler(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    while let Some(found) = text[at..].find("on") {
+        let start = at + found;
+        at = start + 2;
+        let before = start.checked_sub(1).map(|i| bytes[i]);
+        // An attribute name starts after white space, a slash or a quote.
+        if !matches!(
+            before,
+            Some(b' ' | b'\t' | b'\n' | b'\r' | b'/' | b'"' | b'\'')
+        ) {
+            continue;
+        }
+        let mut end = start + 2;
+        while end < bytes.len() && bytes[end].is_ascii_alphabetic() {
+            end += 1;
+        }
+        if end == start + 2 {
+            continue;
+        }
+        while end < bytes.len() && bytes[end].is_ascii_whitespace() {
+            end += 1;
+        }
+        if bytes.get(end) == Some(&b'=') {
+            return true;
+        }
+    }
+    false
+}
+
+/// Lowercased markup without its `xmlns` and `xmlns:*` attributes.
+fn strip_namespaces(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(found) = rest.find("xmlns") {
+        out.push_str(&rest[..found]);
+        let after = &rest[found + 5..];
+        // The rest of the name, such as `:xlink`, then `=` and a quoted value.
+        let name_end = after
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == ':' || c == '-' || c == '_'))
+            .unwrap_or(after.len());
+        let value = after[name_end..].trim_start();
+        let Some(value) = value.strip_prefix('=') else {
+            rest = after;
+            continue;
+        };
+        let value = value.trim_start();
+        let Some(quote) = value.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+            rest = after;
+            continue;
+        };
+        match value[1..].find(quote) {
+            Some(close) => rest = &value[1 + close + 1..],
+            None => return out,
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Turns an image file's bytes into a logo that reports can show: a PNG,
+/// JPEG or SVG `data:` URL. The type is read from the bytes, not the name.
+pub fn logo_from_bytes(bytes: &[u8]) -> Result<String, String> {
+    if bytes.len() > MAX_LOGO_BYTES {
+        return Err(format!(
+            "the logo is {} KB; the most a report embeds is {} KB",
+            bytes.len() / 1024,
+            MAX_LOGO_BYTES / 1024
+        ));
+    }
+    let kind = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "png"
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        "jpeg"
+    } else {
+        let text = String::from_utf8_lossy(bytes);
+        let start = text
+            .trim_start_matches('\u{feff}')
+            .trim_start()
+            .to_ascii_lowercase();
+        if start.starts_with("<svg") || (start.starts_with("<?xml") && start.contains("<svg")) {
+            if let Some(why) = svg_problem(&text) {
+                return Err(why.to_owned());
+            }
+            "svg+xml"
+        } else {
+            return Err("the logo must be a PNG, JPEG or SVG image".to_owned());
+        }
+    };
+    let url = format!("data:image/{kind};base64,{}", BASE64_STANDARD.encode(bytes));
+    match logo_size(&url) {
+        Some(_) => Ok(url),
+        None => Err("the logo can't be shown in a report".to_owned()),
+    }
 }
 
 fn stylesheet() -> String {

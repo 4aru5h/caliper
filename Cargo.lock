@@ -427,13 +427,14 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "caliper-auditor"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "caliper-core",
  "chrono",
  "regex",
  "reqwest",
+ "ring",
  "semver",
  "serde",
  "serde_json",
@@ -443,7 +444,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-cli"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -467,7 +468,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-core"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "caliper-cvss",
  "chrono",
@@ -480,7 +481,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-crawler"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "caliper-core",
  "chrono",
@@ -500,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-cvss"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -509,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-desktop"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "caliper-auditor",
  "caliper-core",
@@ -528,7 +529,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-engine"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "caliper-auditor",
@@ -549,7 +550,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-network"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "caliper-core",
  "caliper-crawler",
@@ -561,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "caliper-recon"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "caliper-core",
  "caliper-crawler",
@@ -578,12 +579,13 @@ dependencies = [
 
 [[package]]
 name = "caliper-reporter"
-version = "0.3.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "caliper-core",
  "chrono",
  "maud",
+ "ring",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

@@ -35,7 +35,7 @@ fn split(domain: &str) -> Option<(&str, &str)> {
 }
 
 /// The part of `domain` a company registers.
-fn registered(domain: &str) -> &str {
+pub fn registered(domain: &str) -> &str {
     let labels: Vec<&str> = domain.split('.').collect();
     let shared = ["co", "com", "net", "org", "ac", "gov", "edu", "nic"];
     let keep = match labels.as_slice() {

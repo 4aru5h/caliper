@@ -22,6 +22,9 @@ pub struct Library {
     aliases: &'static [&'static str],
     /// How the comment at the top of the file names it, before the version.
     banner: Option<&'static str>,
+    /// A pattern anywhere in the file that comes just before the version,
+    /// for libraries that state it in code rather than in a comment.
+    marker: Option<&'static str>,
 }
 
 const fn library(
@@ -35,6 +38,16 @@ const fn library(
         name,
         aliases,
         banner,
+        marker: None,
+    }
+}
+
+impl Library {
+    const fn marked(self, marker: &'static str) -> Self {
+        Self {
+            marker: Some(marker),
+            ..self
+        }
     }
 }
 
@@ -101,7 +114,7 @@ pub const LIBRARIES: &[Library] = &[
     library("lodash", "Lodash", &["lodash.js"], None),
     library("marked", "Marked", &[], Some("marked v")),
     library("mermaid", "Mermaid", &[], None),
-    library("moment", "Moment.js", &["moment.js"], None),
+    library("moment", "Moment.js", &["moment.js"], None).marked(r"//! moment\.js\s*//! version : "),
     library("mustache", "Mustache.js", &["mustache.js"], None),
     library(
         "plotly.js",
@@ -130,6 +143,127 @@ pub const LIBRARIES: &[Library] = &[
     library("video.js", "Video.js", &["videojs"], Some(r"Video\.js ")),
     library("vue", "Vue", &["vue.js"], Some(r"Vue(?:\.js)? v")),
     library("vuetify", "Vuetify", &[], Some("Vuetify v")),
+    // Added in v1.0 Wave 3.
+    library("@angular/core", "Angular", &["angular-core"], None),
+    library(
+        "backbone",
+        "Backbone.js",
+        &["backbone.js"],
+        Some(r"Backbone\.js "),
+    ),
+    library("bootbox", "Bootbox", &["bootbox.js"], None)
+        .marked(r"bootbox\.js(?s:.){0,40}?version:\s*"),
+    library(
+        "bootstrap-select",
+        "Bootstrap-select",
+        &[],
+        Some("Bootstrap-select v"),
+    ),
+    library("ckeditor5", "CKEditor 5", &[], None),
+    library("codemirror", "CodeMirror", &[], None).marked(r#"CodeMirror\.version\s*=\s*["']"#),
+    library("crypto-js", "CryptoJS", &["cryptojs"], None),
+    library("dojo", "Dojo", &[], None),
+    library("echarts", "Apache ECharts", &[], None),
+    library("fabric", "Fabric.js", &["fabric.js"], None).marked(r#"fabric\|\|\{version:\s*["']"#),
+    library("firebase", "Firebase JS SDK", &["firebasejs"], None),
+    library("foundation-sites", "Foundation", &["foundation"], None),
+    library(
+        "froala-editor",
+        "Froala Editor",
+        &["froala_editor", "froala"],
+        Some("froala_editor v"),
+    ),
+    library("grapesjs", "GrapesJS", &[], None),
+    library("highcharts", "Highcharts", &[], Some("Highcharts JS v")),
+    library(
+        "jquery-mobile",
+        "jQuery Mobile",
+        &["jquery.mobile", "jquerymobile"],
+        Some("jQuery Mobile (?:v)?"),
+    ),
+    library(
+        "js-cookie",
+        "JavaScript Cookie",
+        &[],
+        Some("JavaScript Cookie v"),
+    ),
+    library("jspdf", "jsPDF", &[], None)
+        .marked(r"jsPDF - PDF Document creation from JavaScript\s*\*?\s*Version "),
+    library("jsrsasign", "jsrsasign", &[], None),
+    library("jszip", "JSZip", &[], Some("JSZip v")),
+    library("katex", "KaTeX", &[], None),
+    library("keycloak-js", "Keycloak JS adapter", &["keycloak"], None),
+    library("markdown-it", "markdown-it", &[], Some("markdown-it ")),
+    library(
+        "materialize-css",
+        "Materialize",
+        &["materialize"],
+        Some("Materialize v"),
+    ),
+    library("mathjax", "MathJax", &[], None),
+    library("moment-timezone", "Moment Timezone", &[], None)
+        .marked(r"moment-timezone\.js\s*//! version : "),
+    library("next", "Next.js", &[], None),
+    library("node-forge", "Forge", &["forge"], None),
+    library("papaparse", "Papa Parse", &[], None).marked(r"Papa Parse\s*v"),
+    library("pdfjs-dist", "PDF.js", &["pdf.js", "pdfjs"], None)
+        .marked(r#"pdfjsVersion\s*=\s*["']"#),
+    library("preact", "Preact", &[], None),
+    library("react", "React", &[], None),
+    library("react-dom", "ReactDOM", &[], None),
+    library("redoc", "Redoc", &[], None),
+    library("showdown", "Showdown", &[], Some("showdown v ?")),
+    library("svelte", "Svelte", &[], None),
+    library("sweetalert2", "SweetAlert2", &[], Some("sweetalert2 v")),
+    library(
+        "swagger-ui-dist",
+        "Swagger UI",
+        &["swagger-ui", "swagger-ui-bundle"],
+        None,
+    ),
+    library("trix", "Trix", &[], None),
+    library(
+        "ua-parser-js",
+        "UAParser.js",
+        &["ua-parser"],
+        Some(r"UAParser\.js v"),
+    ),
+    library("xlsx", "SheetJS", &["sheetjs"], None),
+    library("ag-grid-community", "AG Grid", &[], None),
+    library("auth0-js", "Auth0.js", &["auth0"], Some("auth0-js v")),
+    library("auth0-lock", "Auth0 Lock", &[], None),
+    library(
+        "aws-sdk",
+        "AWS SDK for JavaScript",
+        &[],
+        Some("AWS SDK for JavaScript v"),
+    ),
+    library("bootstrap-tagsinput", "Bootstrap Tags Input", &[], None),
+    library("handsontable", "Handsontable", &[], None),
+    library("jodit", "Jodit", &[], None),
+    library("jquery-deparam", "jQuery deparam", &[], None),
+    library("jquery-ujs", "jQuery UJS", &[], None),
+    library("jquery.terminal", "jQuery Terminal", &[], None),
+    library("js-yaml", "JS-YAML", &[], Some("js-yaml ")),
+    library("luxon", "Luxon", &[], None),
+    library(
+        "mediaelement",
+        "MediaElement.js",
+        &["mediaelement-and-player"],
+        None,
+    )
+    .marked(r#"mejs\.version\s*=\s*["']"#),
+    library("openpgp", "OpenPGP.js", &[], Some(r"OpenPGP\.js v")),
+    library("pivottable", "PivotTable.js", &[], None),
+    library("plupload", "Plupload", &[], None)
+        .marked(r"Plupload - multi-runtime File Uploader\s*\*?\s*v"),
+    library("remarkable", "Remarkable", &[], Some("remarkable ")),
+    library("sanitize-html", "sanitize-html", &[], None),
+    library("suneditor", "SunEditor", &[], None),
+    library("urijs", "URI.js", &["uri.js"], None)
+        .marked(r"URI\.js - Mutating URLs(?s:.){0,40}?Version: "),
+    library("validator", "validator.js", &["validator.js"], None),
+    library("vue-i18n", "Vue I18n", &[], None),
 ];
 
 /// One published vulnerability, as stored in `advisories.json`.
@@ -168,6 +302,84 @@ static ADVISORIES: LazyLock<BTreeMap<String, Vec<Advisory>>> = LazyLock::new(|| 
     serde_json::from_str(include_str!("advisories.json")).expect("advisories.json is valid")
 });
 
+/// The [`fingerprint`] of each published build of a vulnerable version, with
+/// its package and version. Made with
+/// `cargo run -p caliper-auditor --example update_library_hashes`.
+static HASHES: LazyLock<BTreeMap<String, (String, String)>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("library_hashes.json")).expect("library_hashes.json is valid")
+});
+
+/// A SHA-256 of a script, in hexadecimal, that survives the usual changes
+/// made when a library is copied into a site: a new file name, the license
+/// comment at the top removed, the source map line removed, Windows line
+/// endings and surrounding white space.
+pub fn fingerprint(script: &str) -> String {
+    let digest = ring::digest::digest(&ring::digest::SHA256, normalized(script).as_bytes());
+    digest
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// What [`fingerprint`] hashes.
+fn normalized(script: &str) -> String {
+    let mut text = script.replace("\r\n", "\n");
+    loop {
+        let trimmed = text.trim_start();
+        let rest = if let Some(rest) = trimmed.strip_prefix("/*") {
+            match rest.find("*/") {
+                Some(end) => rest[end + 2..].to_owned(),
+                None => break,
+            }
+        } else if trimmed.starts_with("//") && !trimmed.starts_with("//#") {
+            match trimmed.find('\n') {
+                Some(end) => trimmed[end + 1..].to_owned(),
+                None => String::new(),
+            }
+        } else {
+            break;
+        };
+        text = rest;
+    }
+    let mut text = text.trim().to_owned();
+    if let Some(at) = text.rfind("//# sourceMappingURL=")
+        && !text[at..].contains('\n')
+    {
+        text.truncate(at);
+    }
+    text.trim().to_owned()
+}
+
+/// Whether any advisory applies to this version of `package`. For the data
+/// update tools.
+#[doc(hidden)]
+pub fn is_affected(package: &str, version: &Version) -> bool {
+    ADVISORIES.get(package).is_some_and(|advisories| {
+        advisories
+            .iter()
+            .any(|advisory| advisory.ranges.iter().any(|range| range.contains(version)))
+    })
+}
+
+/// Recognizes a published build of a library by its contents alone.
+fn from_hash(script: &str) -> Option<(&'static Library, Version)> {
+    from_hash_in(&HASHES, script)
+}
+
+fn from_hash_in(
+    hashes: &BTreeMap<String, (String, String)>,
+    script: &str,
+) -> Option<(&'static Library, Version)> {
+    // Every fingerprinted build is far longer; this keeps an empty or
+    // trivial script from ever matching one.
+    if normalized(script).len() < 1024 {
+        return None;
+    }
+    let (package, release) = hashes.get(&fingerprint(script))?;
+    Some((named(package)?, version(release)?))
+}
+
 /// A release number with at least two parts, and perhaps a pre-release tag.
 const VERSION: &str = r"(\d{1,4}\.\d{1,4}(?:\.\d{1,5})?(?:-(?:alpha|beta|rc)[0-9.]*)?)";
 
@@ -196,6 +408,25 @@ static BANNERS: LazyLock<Vec<(&'static Library, Regex)>> = LazyLock::new(|| {
         .collect()
 });
 
+/// Patterns for the libraries that state their version in code.
+static MARKERS: LazyLock<Vec<(&'static Library, Regex)>> = LazyLock::new(|| {
+    LIBRARIES
+        .iter()
+        .filter_map(|library| {
+            let marker = library.marker?;
+            let marker = match marker.contains("{v}") {
+                true => marker.replace("{v}", VERSION),
+                false => format!("{marker}{VERSION}"),
+            };
+            Some((library, pattern(&marker)))
+        })
+        .collect()
+});
+
+/// Angular 2 and later name their version on the page's root element.
+static NG_VERSION: LazyLock<Regex> =
+    LazyLock::new(|| pattern(&format!(r#"\sng-version="{VERSION}""#)));
+
 fn pattern(text: &str) -> Regex {
     Regex::new(&format!("(?i){text}")).expect("the pattern is valid")
 }
@@ -212,13 +443,17 @@ fn from_url(url: &Url) -> Option<(&'static Library, Version)> {
     })
 }
 
-/// Recognizes libraries from the comments inside a script.
+/// Recognizes libraries from the comments inside a script, or the
+/// statements that set its version.
 fn from_contents(script: &str) -> impl Iterator<Item = (&'static Library, Version)> {
-    BANNERS.iter().flat_map(move |(library, banner)| {
-        banner
-            .captures_iter(script)
-            .filter_map(|found| Some((*library, version(&found[1])?)))
-    })
+    BANNERS
+        .iter()
+        .chain(MARKERS.iter())
+        .flat_map(move |(library, banner)| {
+            banner
+                .captures_iter(script)
+                .filter_map(|found| Some((*library, version(&found[1])?)))
+        })
 }
 
 fn named(name: &str) -> Option<&'static Library> {
@@ -283,8 +518,39 @@ impl Check for VulnerableLibraryCheck {
                     );
                 }
             }
+            if page.kind == ResourceKind::Document
+                && let Some(found) = NG_VERSION.captures(&page.body)
+                && let (Some(library), Some(version)) = (named("@angular/core"), version(&found[1]))
+            {
+                let detail = format!(
+                    "The page names {} {version} on its root element",
+                    library.name
+                );
+                add(
+                    library,
+                    version,
+                    Evidence::automated(page.url.clone(), detail),
+                );
+            }
             if page.kind == ResourceKind::Script {
-                for (library, version) in from_contents(&page.body) {
+                let stated: Vec<_> = from_contents(&page.body).collect();
+                // A renamed copy, whose license comment may be gone too.
+                if let Some((library, version)) = from_hash(&page.body)
+                    && !stated
+                        .iter()
+                        .any(|(named, _)| named.package == library.package)
+                {
+                    let detail = format!(
+                        "Is an unchanged copy of {} {version} (matched by its SHA-256 fingerprint)",
+                        library.name
+                    );
+                    add(
+                        library,
+                        version,
+                        Evidence::automated(page.url.clone(), detail),
+                    );
+                }
+                for (library, version) in stated {
                     let detail = format!("Contains {} {version}", library.name);
                     add(
                         library,
@@ -518,6 +784,110 @@ mod tests {
     }
 
     #[test]
+    fn recognizes_versions_stated_in_code_and_on_the_page() {
+        let cases = [
+            (
+                "//! moment.js\n//! version : 2.29.1\n//! authors",
+                "moment",
+                "2.29.1",
+            ),
+            ("const pdfjsVersion = '2.16.105';", "pdfjs-dist", "2.16.105"),
+            ("CodeMirror.version = \"5.58.1\";", "codemirror", "5.58.1"),
+            ("mejs.version = '4.2.16';", "mediaelement", "4.2.16"),
+            ("/*! @azure/msal-browser v2.30.0 */", "", ""),
+            ("/*! OpenPGP.js v4.10.4 - 2021 */", "openpgp", "4.10.4"),
+            ("// AWS SDK for JavaScript v2.814.0\n", "aws-sdk", "2.814.0"),
+        ];
+        for (script, package, version) in cases {
+            let found: Vec<_> = from_contents(script)
+                .map(|(library, version)| (library.package, version.to_string()))
+                .collect();
+            if package.is_empty() {
+                assert!(found.is_empty(), "{script}: {found:?}");
+            } else {
+                assert_eq!(found, [(package, version.to_owned())], "{script}");
+            }
+        }
+        let page = CrawledPage {
+            url: "https://example.com/".parse().unwrap(),
+            status: 200,
+            kind: ResourceKind::Document,
+            headers: Vec::new(),
+            body: r#"<app-root _nghost-ng-c1 ng-version="11.0.4"></app-root>"#.into(),
+            title: None,
+            forms: Vec::new(),
+            subresources: Vec::new(),
+        };
+        let scan = ScanSnapshot {
+            started_at: Utc::now(),
+            finished_at: Utc::now(),
+            pages: vec![page],
+            tls: None,
+            cors_probed: false,
+            coverage_warnings: Vec::new(),
+            software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
+            authenticated: false,
+        };
+        let target = ScanTarget::new(
+            "https://example.com/".parse().unwrap(),
+            Authorization::now("Test", None).unwrap(),
+        )
+        .unwrap();
+        let findings = VulnerableLibraryCheck.run(&target, &scan);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].kind(), "libraries.vulnerable#@angular/core");
+        assert!(findings[0].title.contains("Angular 11.0.4"));
+    }
+
+    #[test]
+    fn a_renamed_or_stripped_copy_is_recognized_by_its_fingerprint() {
+        let original = format!(
+            "/*! Lodash v4.17.15 | license */\n!function(){{{}}}();\n//# sourceMappingURL=lodash.min.js.map\n",
+            "var a=1;".repeat(300)
+        );
+        let mut hashes = BTreeMap::new();
+        hashes.insert(
+            fingerprint(&original),
+            ("lodash".to_owned(), "4.17.15".to_owned()),
+        );
+        let stripped = format!("!function(){{{}}}();", "var a=1;".repeat(300));
+        let windows = original.replace('\n', "\r\n");
+        let relicensed = format!("/* vendor.js, bundled 2026 */\n// copied\n{stripped}\n");
+        for copy in [&original, &stripped, &windows, &relicensed] {
+            let (library, version) = from_hash_in(&hashes, copy).expect("recognized");
+            assert_eq!(
+                (library.package, version.to_string().as_str()),
+                ("lodash", "4.17.15")
+            );
+        }
+        let changed = stripped.replacen("a=1", "a=2", 1);
+        assert!(
+            from_hash_in(&hashes, &changed).is_none(),
+            "one byte changed"
+        );
+        let mut tiny = BTreeMap::new();
+        tiny.insert(fingerprint(""), ("lodash".to_owned(), "4.17.15".to_owned()));
+        assert!(from_hash_in(&tiny, "/* nothing */").is_none());
+        assert!(from_hash_in(&tiny, &format!("/*{}*/", " ".repeat(2000))).is_none());
+    }
+
+    #[test]
+    fn every_fingerprint_names_a_vulnerable_version_of_a_known_library() {
+        assert!(HASHES.len() > 250, "{}", HASHES.len());
+        for (hash, (package, release)) in HASHES.iter() {
+            assert_eq!(hash.len(), 64);
+            let library = named(package).unwrap_or_else(|| panic!("{package}"));
+            let version = version(release).unwrap();
+            assert!(
+                !affecting(library, &version).is_empty(),
+                "{package} {release}"
+            );
+        }
+    }
+
+    #[test]
     fn every_library_has_advisories() {
         for library in LIBRARIES {
             assert!(
@@ -574,6 +944,7 @@ mod tests {
                     software: Vec::new(),
                     discovered: Default::default(),
                     cloud: Vec::new(),
+                    authenticated: false,
                 },
             )
         };

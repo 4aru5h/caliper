@@ -87,6 +87,7 @@ fn scan() -> ScanSnapshot {
         software: Vec::new(),
         discovered: Default::default(),
         cloud: Vec::new(),
+        authenticated: false,
     }
 }
 
@@ -342,6 +343,52 @@ fn a_finding_is_gone_only_if_the_scan_looked_where_it_was() {
 }
 
 #[test]
+fn an_exposed_file_refused_to_every_visitor_is_gone() {
+    let exposed = || Finding {
+        evidence: hsts("/.env").evidence,
+        ..Finding::automated("exposure.files", Some("env"), "Environment file is public")
+    };
+    let presence_after = |finding: Finding, pages: &[(&str, u16)]| {
+        let mut project = project();
+        record(
+            &mut project,
+            scan_of(0, &[("/", 200), ("/.env", 200)]),
+            vec![finding],
+        );
+        record(&mut project, scan_of(1, pages), vec![]);
+        project.findings[0].presence
+    };
+    // Blocked at the edge while the rest of the site answers: fixed.
+    for refused in [401, 403] {
+        assert_eq!(
+            presence_after(exposed(), &[("/", 200), ("/.env", refused)]),
+            Presence::Gone,
+            "{refused}"
+        );
+    }
+    // A scanner refused everywhere proves nothing (such a scan is set aside
+    // entirely, so the finding stays found).
+    assert_eq!(
+        presence_after(exposed(), &[("/", 403), ("/.env", 403)]),
+        Presence::Found
+    );
+    // Rate limits and errors still prove nothing.
+    assert_eq!(
+        presence_after(exposed(), &[("/", 200), ("/.env", 429)]),
+        Presence::NotChecked
+    );
+    // Other findings keep the strict rule: a 403 says nothing about headers.
+    let header = Finding {
+        evidence: hsts("/.env").evidence,
+        ..hsts("/.env")
+    };
+    assert_eq!(
+        presence_after(header, &[("/", 200), ("/.env", 403)]),
+        Presence::NotChecked
+    );
+}
+
+#[test]
 fn a_replaced_script_counts_as_checked() {
     let presence_after = |second: ScanSnapshot| {
         let mut project = project();
@@ -361,6 +408,43 @@ fn a_replaced_script_counts_as_checked() {
     assert_eq!(
         presence_after(loading(skipped, "/app.1.js")),
         Presence::NotChecked
+    );
+}
+
+#[test]
+fn a_script_from_a_lapsed_domain_is_judged_by_dns() {
+    const SCRIPT: &str = "https://cdn.gone.example/w.js";
+    let presence_after = |second: ScanSnapshot, still_gone: bool| {
+        let mut project = project();
+        let lapsed = Finding {
+            evidence: vec![Evidence::automated(url(SCRIPT), "loaded by /")],
+            ..Finding::automated("subresources.unregistered-host", None, "Lapsed domain")
+        };
+        record(
+            &mut project,
+            loading(scan_of(0, &[("/", 200)]), SCRIPT),
+            vec![lapsed.clone()],
+        );
+        let reported = if still_gone { vec![lapsed] } else { vec![] };
+        record(&mut project, second, reported);
+        project.findings[0].presence
+    };
+    let asked = |mut scan: ScanSnapshot| {
+        scan.discovered.dns_checked_hosts = vec!["cdn.gone.example".into()];
+        scan
+    };
+    // DNS now finds the domain: fixed, though the page still loads it.
+    let registered = asked(loading(scan_of(1, &[("/", 200)]), SCRIPT));
+    assert_eq!(presence_after(registered.clone(), false), Presence::Gone);
+    // DNS still finds nothing: still there.
+    assert_eq!(presence_after(registered, true), Presence::Found);
+    // DNS didn't answer: nothing can be said.
+    let unasked = loading(scan_of(1, &[("/", 200)]), SCRIPT);
+    assert_eq!(presence_after(unasked, false), Presence::NotChecked);
+    // The page stopped loading it: fixed, whatever DNS says.
+    assert_eq!(
+        presence_after(scan_of(1, &[("/", 200)]), false),
+        Presence::Gone
     );
 }
 
@@ -594,4 +678,71 @@ fn attack_chains_are_saved_fresh_and_cisa_tags_survive_edits() {
     let saved = AssessmentProject::from_json(&project.to_json().unwrap()).unwrap();
     assert!(saved.attack_chains.is_empty());
     assert!(!project.to_json().unwrap().contains("attack_chains"));
+}
+
+#[test]
+fn the_first_report_is_remembered_through_rescans_and_fixes() {
+    let mut project = project();
+    let issue = |at: &str| Finding {
+        evidence: vec![Evidence::automated(
+            url("https://example.com/").join(at).unwrap(),
+            "x",
+        )],
+        ..Finding::automated("headers.csp", None, "No CSP")
+    };
+    record(&mut project, scan_of(0, &[("", 200)]), vec![issue("")]);
+    let first = project.findings[0]
+        .first_seen
+        .expect("set when first reported");
+    assert_eq!(first, scan_of(0, &[]).finished_at);
+
+    record(&mut project, scan_of(5, &[("", 200)]), vec![issue("")]);
+    assert_eq!(project.findings[0].first_seen, Some(first));
+
+    // Fixed: still says when it was first seen, and since when it is gone.
+    record(&mut project, scan_of(9, &[("", 200)]), vec![]);
+    let fixed = &project.findings[0];
+    assert_eq!(fixed.presence, Presence::Gone);
+    assert_eq!(fixed.first_seen, Some(first));
+    assert_eq!(fixed.since, scan_of(9, &[]).finished_at);
+
+    // Older files have no such field, and still load.
+    let mut json: Value = serde_json::from_str(&project.to_json().unwrap()).unwrap();
+    json["findings"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("first_seen");
+    let old = AssessmentProject::from_json(&json.to_string()).unwrap();
+    assert_eq!(old.findings[0].first_seen, None);
+}
+
+#[test]
+fn a_scan_without_the_session_never_marks_an_authenticated_finding_fixed() {
+    let signed_in = |day| ScanSnapshot {
+        authenticated: true,
+        ..scan_of(day, &[("/", 200), ("/account", 200)])
+    };
+    let mut project = project();
+    record(&mut project, signed_in(0), vec![hsts("/account")]);
+
+    // Logged out, the account page redirects to the login form.
+    record(
+        &mut project,
+        scan_of(1, &[("/", 200), ("/account", 302)]),
+        vec![],
+    );
+    assert_eq!(project.findings[0].presence, Presence::NotChecked);
+
+    record(&mut project, signed_in(2), vec![]);
+    assert_eq!(
+        project.findings[0].presence,
+        Presence::Gone,
+        "a scan with the session again can tell"
+    );
+
+    let saved = project.to_json().unwrap();
+    assert!(
+        saved.contains("\"authenticated\": true"),
+        "the fact is kept"
+    );
 }

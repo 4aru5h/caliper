@@ -183,6 +183,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
         (target, snap)
     }

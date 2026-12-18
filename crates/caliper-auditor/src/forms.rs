@@ -194,6 +194,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
 
         let findings = FormHygieneCheck.run(&target, &snap);

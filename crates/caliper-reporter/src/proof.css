@@ -1,0 +1,32 @@
+@page { size: A4; margin: 16mm 18mm 18mm; }
+.proof main, .proof .masthead, .proof footer { max-width: none; }
+.proof .masthead { display: grid; grid-template-columns: 1fr; gap: 6mm; padding-bottom: 6mm; border-bottom: 1.5pt solid var(--ink); margin-bottom: 7mm; }
+.proof .firm { font-size: 12pt; font-weight: 600; }
+.proof .firm img { display: block; max-height: 12mm; max-width: 55mm; }
+.proof .kicker { margin: 0 0 1mm; font-size: 9pt; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.proof h1 { font-size: 26pt; }
+.proof .assets { margin: 2mm 0 0; color: var(--muted); font-family: var(--mono); font-size: 9pt; }
+.proof .issued { display: flex; gap: 10mm; margin: 0; }
+.proof .issued dt { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.06em; }
+.proof .scores { display: flex; align-items: center; gap: 8mm; margin: 0 0 5mm; break-inside: avoid; }
+.proof .scores .posture { flex: 1; align-self: stretch; padding: 5mm; border: 1px solid var(--line); }
+.proof .scores .arrow { font-size: 20pt; color: var(--muted); }
+.proof .posture.empty .number { color: var(--muted); }
+.proof .lead { font-size: 11pt; max-width: none; }
+.proof .tally { display: flex; gap: 0; margin: 0 0 8mm; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+.proof .tally div { flex: 1; padding: 3mm 0; }
+.proof .tally dt { font-size: 8.5pt; }
+.proof .tally dd { font-size: 20pt; font-weight: 600; }
+.proof .tally .good { color: #1f5c4d; }
+.proof section { margin-bottom: 8mm; }
+.proof h2 { font-size: 13pt; margin-bottom: 3mm; }
+.proof td.when { font-family: var(--mono); font-size: 8pt; white-space: nowrap; }
+.proof th { white-space: nowrap; }
+.proof .compact { list-style: none; padding: 0; }
+.proof .compact li { padding: 1mm 0; border-bottom: 1px solid var(--line); }
+.proof .compact .severity { display: inline-block; min-width: 27mm; }
+.proof .digest { break-inside: avoid; }
+.proof .hash { font: 10pt/1.6 var(--mono); letter-spacing: 0.04em; padding: 3mm 4mm; background: var(--wash); max-width: none; }
+.proof footer { margin-top: 8mm; padding-top: 4mm; border-top: 1px solid var(--line); font-size: 8.5pt; color: var(--muted); }
+.proof footer p { max-width: none; }
+@media screen { .proof { max-width: 900px; margin: 0 auto; padding: 40px 32px; } }

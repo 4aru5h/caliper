@@ -19,6 +19,7 @@ impl Check for CookieFlagsCheck {
         let mut missing_secure = Vec::new();
         let mut missing_httponly = Vec::new();
         let mut missing_samesite = Vec::new();
+        let mut broad_domain = Vec::new();
 
         for page in &scan.pages {
             for raw_cookie in page.header("set-cookie") {
@@ -42,6 +43,21 @@ impl Check for CookieFlagsCheck {
                         page.url.clone(),
                         format!(
                             "Session/auth cookie `{}` set without `HttpOnly` flag",
+                            parsed.name
+                        ),
+                    ));
+                }
+
+                // `Domain=` set to a parent sends the cookie to every
+                // subdomain of it too, however forgotten.
+                if looks_sensitive(&parsed.name)
+                    && let (Some(domain), Some(host)) = (&parsed.domain, page.url.host_str())
+                    && is_parent(domain, host)
+                {
+                    broad_domain.push(Evidence::automated(
+                        page.url.clone(),
+                        format!(
+                            "Session/auth cookie `{}` is scoped to `Domain={domain}`, so every subdomain of {domain} receives it",
                             parsed.name
                         ),
                     ));
@@ -116,12 +132,43 @@ impl Check for CookieFlagsCheck {
             findings.push(f);
         }
 
+        if !broad_domain.is_empty() {
+            let mut f = Finding::automated(
+                self.id(),
+                Some("broad-domain"),
+                "Session cookies are shared with every subdomain",
+            );
+            f.description = "Session or authentication cookies are set with a `Domain` attribute that names the parent domain. Browsers then send them to every subdomain as well, including forgotten test sites, marketing pages on other providers and any subdomain someone takes over. Whoever controls one of them can read the session and act as the signed-in user."
+                .into();
+            f.cwe = Some(1275);
+            f.cvss = parse_cvss("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N");
+            f.references = vec![
+                "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#domaindomain-value".into(),
+            ];
+            f.evidence = broad_domain;
+            findings.push(f);
+        }
+
         findings
     }
 }
 
+/// Whether `domain`, as a cookie's `Domain` gives it, is a parent of
+/// `host` rather than the host itself.
+fn is_parent(domain: &str, host: &str) -> bool {
+    let domain = domain
+        .trim()
+        .trim_start_matches('.')
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    // Browsers refuse a single label such as `com`.
+    domain.contains('.') && host.len() > domain.len() && host.ends_with(&format!(".{domain}"))
+}
+
 struct ParsedCookie {
     name: String,
+    domain: Option<String>,
     secure: bool,
     http_only: bool,
     same_site: Option<String>,
@@ -139,6 +186,7 @@ fn parse_set_cookie(raw: &str) -> ParsedCookie {
     let mut secure = false;
     let mut http_only = false;
     let mut same_site = None;
+    let mut domain = None;
     let mut is_deletion = value.is_empty() || value.eq_ignore_ascii_case("deleted");
 
     for attr in parts {
@@ -152,6 +200,8 @@ fn parse_set_cookie(raw: &str) -> ParsedCookie {
             let val = v.trim();
             if key.eq_ignore_ascii_case("samesite") {
                 same_site = Some(val.to_string());
+            } else if key.eq_ignore_ascii_case("domain") && !val.is_empty() {
+                domain = Some(val.to_string());
             } else if (key.eq_ignore_ascii_case("max-age")
                 && val.parse::<i64>().is_ok_and(|secs| secs <= 0))
                 || (key.eq_ignore_ascii_case("expires") && val.contains("1970"))
@@ -163,6 +213,7 @@ fn parse_set_cookie(raw: &str) -> ParsedCookie {
 
     ParsedCookie {
         name,
+        domain,
         secure,
         http_only,
         same_site,
@@ -284,6 +335,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
 
         let findings = CookieFlagsCheck.run(&target, &snap);
@@ -339,8 +391,68 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
 
         assert!(CookieFlagsCheck.run(&target, &snap).is_empty());
+    }
+
+    #[test]
+    fn session_cookies_scoped_to_the_parent_domain_are_flagged() {
+        let target = ScanTarget::new(
+            Url::parse("https://app.example.com/").unwrap(),
+            Authorization::now("Aarush", None).unwrap(),
+        )
+        .unwrap();
+        let cookie = |value: &str| Header {
+            name: "Set-Cookie".into(),
+            value: value.into(),
+        };
+        let snap = ScanSnapshot {
+            started_at: Utc::now(),
+            finished_at: Utc::now(),
+            pages: vec![CrawledPage {
+                url: Url::parse("https://app.example.com/login").unwrap(),
+                status: 200,
+                kind: ResourceKind::Document,
+                headers: vec![
+                    cookie(
+                        "session=[redacted]; Domain=.example.com; Path=/; Secure; HttpOnly; SameSite=Lax",
+                    ),
+                    cookie("auth_token=x; domain=EXAMPLE.COM.; Secure; HttpOnly; SameSite=Lax"),
+                    cookie("theme=dark; Domain=.example.com; Secure; SameSite=Lax"),
+                    cookie("sid=y; Domain=app.example.com; Secure; HttpOnly; SameSite=Lax"),
+                    cookie("jwt=z; Domain=.com; Secure; HttpOnly; SameSite=Lax"),
+                    cookie("token=w; Domain=other-example.com; Secure; HttpOnly; SameSite=Lax"),
+                ],
+                body: String::new(),
+                title: None,
+                forms: Vec::new(),
+                subresources: Vec::new(),
+            }],
+            cors_probed: true,
+            coverage_warnings: Vec::new(),
+            tls: None,
+            software: Vec::new(),
+            discovered: Default::default(),
+            cloud: Vec::new(),
+            authenticated: false,
+        };
+        let findings = CookieFlagsCheck.run(&target, &snap);
+        let broad: Vec<&Finding> = findings
+            .iter()
+            .filter(|f| f.kind() == "cookies.flags#broad-domain")
+            .collect();
+        assert_eq!(broad.len(), 1);
+        let details: Vec<&str> = broad[0]
+            .evidence
+            .iter()
+            .map(|e| e.detail.as_str())
+            .collect();
+        assert_eq!(details.len(), 2, "{details:?}");
+        assert!(details[0].contains("`session`") && details[1].contains("`auth_token`"));
+        assert!(is_parent(".example.com", "shop.example.com"));
+        assert!(!is_parent("example.com", "example.com"));
+        assert!(!is_parent("ample.com", "example.com"));
     }
 }

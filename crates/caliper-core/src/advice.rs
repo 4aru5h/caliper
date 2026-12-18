@@ -211,6 +211,56 @@ const PLAIN: &[(&str, &str, &str)] = &[
         "Files that were never meant to be found, such as uploads or backups, can be listed and downloaded.",
     ),
     (
+        "exposure.files#npmrc",
+        "A key to the company's code packages is public",
+        "Anyone can download private code packages with it, and often publish harmful versions of them. Treat it as stolen.",
+    ),
+    (
+        "exposure.files#ide-project",
+        "A developer's project file is public",
+        "It lists the site's files and settings, which gives attackers a map of the application.",
+    ),
+    (
+        "exposure.files#shell-history",
+        "A list of commands typed on the server is public",
+        "Such lists often include passwords and server names typed by administrators.",
+    ),
+    (
+        "exposure.files#ssh-private-key",
+        "A key that logs in to a server is public",
+        "If a server still accepts it, anyone can log in to that server. Treat it as stolen.",
+    ),
+    (
+        "exposure.files#docker-compose",
+        "The description of the site's systems is public",
+        "It lists every service behind the site and often their passwords.",
+    ),
+    (
+        "exposure.files#config-backup",
+        "A settings file is public",
+        "Settings files hold database logins and other secrets. Treat them as stolen.",
+    ),
+    (
+        "exposure.files#app-log",
+        "The application's error log is public",
+        "It shows how the site is built, and often visitors' requests and personal details.",
+    ),
+    (
+        "exposure.files#database-admin",
+        "The database's admin page is open to the internet",
+        "Automated tools try common passwords on these pages all day. One correct guess gives full control of the data.",
+    ),
+    (
+        "exposure.debug-errors#werkzeug",
+        "The site's debug console is switched on",
+        "It shows the site's code, and offers a way to run commands on the server once a short PIN is known.",
+    ),
+    (
+        "exposure.debug-errors",
+        "Error pages show how the site is built",
+        "When something breaks, the site shows code, file paths and versions that tell attackers where to aim.",
+    ),
+    (
         "forms.file-upload",
         "The site accepts file uploads, which need a manual test",
         "Upload forms are a common way into websites. Caliper doesn't upload files, so a person should test them.",
@@ -291,6 +341,16 @@ const PLAIN: &[(&str, &str, &str)] = &[
         "These holes are public, and attackers scan the internet for servers that still have them. Someone should confirm the version, as some vendors fix problems without changing it.",
     ),
     (
+        "stack.end-of-life",
+        "The server runs software that no longer gets security fixes",
+        "New security holes in it are never fixed, and attackers look for such versions. Someone should confirm whether the host still patches it.",
+    ),
+    (
+        "subresources.unregistered-host",
+        "Pages load code from a web address anyone can buy",
+        "Whoever registers that address next can run their own code on this site and read what visitors type, including passwords and card details.",
+    ),
+    (
         "scripts.hardcoded-secret#google-api-key",
         "A Google key is visible in the site's code",
         "This is often normal, but without limits on the key, others could use it at your expense.",
@@ -314,6 +374,11 @@ const PLAIN: &[(&str, &str, &str)] = &[
         "tls.posture#legacy-protocol",
         "The site uses an old form of encryption",
         "It has known weaknesses that could let someone read protected traffic.",
+    ),
+    (
+        "tls.posture#weak-cipher",
+        "The site agrees to use broken encryption",
+        "Someone who can watch or steer a visitor's connection may be able to read what is sent.",
     ),
     (
         "tls.posture#cert-expired",
@@ -412,6 +477,117 @@ const PLAIN: &[(&str, &str, &str)] = &[
         "Anyone could sign up to that service and put their own pages on the company's address, such as a fake login or payment page.",
     ),
     (
+        "dns.dangling",
+        "A subdomain still points to an unused hosting address",
+        "The hosting provider checks domain ownership so a stranger cannot easily claim it, but cleaning up unused DNS records prevents future accidents.",
+    ),
+    (
+        "email.spf#void-lookups",
+        "The domain's email sender list has too many dead lookups",
+        "Mail servers stop checking SPF after too many empty lookups, which can cause legitimate emails to be rejected or let spoofed mail slip through.",
+    ),
+    (
+        "email.spf#broad-range",
+        "The domain's email sender list trusts millions of unrelated servers",
+        "Trusting a huge IP range lets strangers hosted on those networks send email that passes as coming from your company.",
+    ),
+    // Wave 3 web checks
+    (
+        "headers.csp-bypass#bypass-host",
+        "The site's script policy trusts a shared host attackers can abuse",
+        "Allowing a broad CDN or public storage domain in the script policy lets an attacker bypass it and run their own script in visitors' browsers.",
+    ),
+    (
+        "headers.csp-bypass#script-data-blob",
+        "The site's script policy allows inline data or blob scripts",
+        "An attacker who finds an injection flaw can run code through a data or blob URL even though a script policy is present.",
+    ),
+    (
+        "headers.csp-bypass#base-uri",
+        "The site's script policy doesn't lock down relative link addresses",
+        "An injected base tag could redirect relative script paths to an attacker's server.",
+    ),
+    (
+        "headers.csp-bypass#object-src",
+        "The site's script policy doesn't block legacy browser plugins",
+        "Blocking embedded plugin objects closes a classic way attackers bypass script restrictions.",
+    ),
+    (
+        "headers.cross-origin-isolation#corp-missing",
+        "Signed-in pages don't restrict other sites from loading their resources",
+        "Adding a Cross-Origin-Resource-Policy header stops malicious pages from embedding or probing sensitive responses.",
+    ),
+    (
+        "headers.cross-origin-isolation#coep-missing",
+        "Signed-in pages don't enforce cross-origin embedder isolation",
+        "Adding a Cross-Origin-Embedder-Policy header isolates the browser process from untrusted cross-site content.",
+    ),
+    (
+        "headers.cross-origin-isolation",
+        "Signed-in pages don't isolate themselves from other browser tabs",
+        "Adding cross-origin isolation headers makes it harder for malicious sites to probe sensitive data in visitors' browsers.",
+    ),
+    (
+        "headers.http-methods#trace",
+        "The server allows HTTP TRACE diagnostic requests",
+        "Diagnostic TRACE requests echo back what the browser sent, which can expose headers in older browser or proxy bugs.",
+    ),
+    (
+        "headers.http-methods#write",
+        "The server advertises file-modifying HTTP methods",
+        "Advertising PUT, DELETE or WebDAV methods suggests visitors may be able to modify or remove files if access controls are weak.",
+    ),
+    (
+        "cookies.flags#broad-domain",
+        "Session cookies are shared with every subdomain",
+        "Any test, marketing or compromised subdomain on the same domain receives visitors' login cookies for the main site.",
+    ),
+    (
+        "scripts.hydration-leak#secret",
+        "A secret key is embedded in the page's initial data",
+        "The server serialized a secret key directly into the page HTML, so anyone viewing the page can copy and use it.",
+    ),
+    (
+        "scripts.hydration-leak#email",
+        "Internal email addresses are embedded in the page's initial data",
+        "Server-rendered page state exposes email addresses that aren't meant to be public.",
+    ),
+    (
+        "scripts.hydration-leak#internal-address",
+        "Internal server addresses are embedded in the page's initial data",
+        "The page leaks private network hostnames or internal IP addresses that help attackers map the backend.",
+    ),
+    (
+        "scripts.jwt#privileged-claims",
+        "A privileged access token is embedded in public page code",
+        "A decoded token in the frontend carries admin or service-level roles, letting anyone inspect or abuse its privileges.",
+    ),
+    (
+        "scripts.jwt#alg-none",
+        "An unsigned access token is embedded in public page code",
+        "A token using `alg: none` carries no cryptographic signature, so an attacker can forge its contents if the server accepts it.",
+    ),
+    (
+        "scripts.jwt#no-expiry",
+        "A non-expiring access token is embedded in public page code",
+        "A token with no expiry time remains valid indefinitely if leaked or copied.",
+    ),
+    (
+        "exposure.files#actuator-health",
+        "The application's internal health details are public",
+        "The health endpoint lists internal services and database components that help attackers map the infrastructure.",
+    ),
+    (
+        "exposure.files#metrics",
+        "Server performance metrics are open to the internet",
+        "Public metrics endpoints reveal internal routes, software versions and traffic patterns.",
+    ),
+    (
+        "exposure.files#debug-dashboard",
+        "A live developer debugging dashboard is open to the internet",
+        "Anyone on the internet can inspect recent requests, queries, session tokens and server internals in real time.",
+    ),
+    (
         "dns.lookalike",
         "A domain that looks like the company's is registered",
         "It may belong to the company. If not, scammers can use it for email and websites that customers mistake for the real ones.",
@@ -491,6 +667,16 @@ const PLAIN: &[(&str, &str, &str)] = &[
         "network.remote-access",
         "A computer can be controlled remotely",
         "Criminals often break in this way and lock a company's files. Only people who need it should be able to reach it.",
+    ),
+    (
+        "network.open-database",
+        "A database answers anyone without a password",
+        "Anyone who can reach it can read, change or delete all its data. Automated tools find these quickly and often hold the data for ransom.",
+    ),
+    (
+        "network.smb-signing",
+        "Office file sharing can be tricked into accepting a stolen login",
+        "An attacker on the network can pass a colleague's login on to this computer and act as them.",
     ),
     (
         "network.database",

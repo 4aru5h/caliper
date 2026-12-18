@@ -8,7 +8,9 @@ use caliper_core::{
     Evidence, Finding, Location, Month, MonthlyNotes, NetworkSnapshot, ReconSnapshot, RecordKind,
     ReportSettings, ResourceKind, ScanSnapshot, ScanTarget, Service, Status, TlsInfo,
 };
-use caliper_reporter::{Style, export_pdf, render_html, render_owner, render_sarif};
+use caliper_reporter::{
+    Style, export_pdf, proof_digest, render_html, render_owner, render_proof, render_sarif,
+};
 use chrono::{DateTime, TimeDelta, Utc};
 use url::Url;
 
@@ -16,6 +18,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let directory = PathBuf::from(env::args_os().nth(1).ok_or("usage: sample <directory>")?);
     let project = sample()?;
     let now = project.created_at;
+    let fixed = after_fixes(&project)?;
     let reports = [
         ("simple", render_html(&project, now, Style::Simple)),
         ("technical", render_html(&project, now, Style::Technical)),
@@ -23,12 +26,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             "owner",
             render_owner(&project, Month::of(now.date_naive()), now),
         ),
+        ("proof", render_proof(&fixed, now + TimeDelta::days(8))),
     ];
     for (name, html) in reports {
         fs::write(directory.join(format!("{name}.html")), &html)?;
         export_pdf(&html, &directory.join(format!("{name}.pdf")))?;
     }
     fs::write(directory.join("sample.sarif"), render_sarif(&project))?;
+    println!("Verification digest: {}", proof_digest(&fixed));
     Ok(())
 }
 
@@ -147,26 +152,51 @@ fn sample() -> Result<AssessmentProject, Box<dyn Error>> {
             protocol: "TLSv1.3".into(),
             certificate_issuer: "Let's Encrypt".into(),
             certificate_expires_at: now + TimeDelta::days(61),
-
             chain: Vec::new(),
+            legacy_protocols: Vec::new(),
+            weak_ciphers: Vec::new(),
         }),
         software: Vec::new(),
         discovered: Default::default(),
         cloud: Vec::new(),
+        authenticated: false,
     };
     // An earlier scan, to show how the report compares them.
     let mut earlier = scan.clone();
     earlier.finished_at = now - TimeDelta::days(30);
     let mut reported = findings.clone();
     reported.truncate(2);
+    // Seen on pages the later scan examined again, so both are proven fixed.
     reported.push(Finding {
-        evidence: findings[0].evidence.clone(),
-        ..Finding::automated("sample.fixed", None, "The TLS certificate had expired")
+        cvss: Some("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:H/A:N".parse()?),
+        evidence: vec![Evidence::automated(
+            base.clone(),
+            "Certificate expired on 2 December 2025",
+        )],
+        ..Finding::automated(
+            "tls.posture",
+            Some("expired"),
+            "The TLS certificate had expired",
+        )
+    });
+    reported.push(Finding {
+        cvss: Some("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:N/A:N".parse()?),
+        cwe: Some(693),
+        evidence: vec![Evidence::automated(
+            base.join("login")?,
+            "No `X-Content-Type-Options` header",
+        )],
+        ..Finding::automated(
+            "headers.xcto-missing",
+            None,
+            "Browsers may guess content types",
+        )
     });
     project.record_scan(target.clone(), earlier, reported);
     project.record_scan(target, scan, findings);
 
     add_domain_and_network(&mut project, now)?;
+    add_blog(&mut project, now)?;
 
     let manual = project.add_manual_finding("Discount codes can be applied more than once");
     manual.description = "Adding the same discount code again after changing the quantity reduces the total a second time. This was reproduced by hand with a test order that was not submitted.".into();
@@ -174,6 +204,8 @@ fn sample() -> Result<AssessmentProject, Box<dyn Error>> {
     manual.cwe = Some(840);
     manual.cvss = Some("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N".parse()?);
     manual.status = Status::Confirmed;
+    manual.since = now - TimeDelta::days(1);
+    manual.first_seen = Some(manual.since);
     manual.evidence = vec![Evidence::manual(
         "https://shop.example.com/cart".parse::<Url>()?,
         "The total fell from 2,400 to 2,160 and then to 1,944 with one 10% code",
@@ -181,11 +213,100 @@ fn sample() -> Result<AssessmentProject, Box<dyn Error>> {
     Ok(project)
 }
 
+/// The project a week later, after the payment key and the session cookie
+/// were fixed and the site was scanned again, for the certificate.
+fn after_fixes(project: &AssessmentProject) -> Result<AssessmentProject, Box<dyn Error>> {
+    let mut project = project.clone();
+    let website = project.websites[0].clone();
+    let mut scan = website.scan.clone().ok_or("the shop was scanned")?;
+    scan.started_at += TimeDelta::days(7);
+    scan.finished_at += TimeDelta::days(7);
+    // The bundle that held the key is examined again, and no longer has it.
+    scan.pages.push(CrawledPage {
+        url: website.target.base_url().join("assets/app.4f1c.js")?,
+        status: 200,
+        kind: ResourceKind::Script,
+        headers: vec![],
+        body: String::new(),
+        title: None,
+        forms: vec![],
+        subresources: vec![],
+    });
+    let still: Vec<Finding> = project
+        .findings
+        .iter()
+        .filter(|f| f.asset.as_deref() == Some("https://shop.example.com"))
+        .filter(|f| f.presence != caliper_core::Presence::Gone)
+        .filter(|f| !f.id.starts_with("scripts.secret") && !f.id.starts_with("cookies.flags"))
+        .filter(|f| !f.id.starts_with("tls.posture"))
+        .map(|f| Finding {
+            id: f.id.split('@').next().unwrap_or(&f.id).to_owned(),
+            asset: None,
+            ..f.clone()
+        })
+        .collect();
+    project.record_scan(website.target, scan, still);
+    Ok(project)
+}
+
+/// A second website, so the report shows each asset's risk.
+fn add_blog(project: &mut AssessmentProject, now: DateTime<Utc>) -> Result<(), Box<dyn Error>> {
+    let base: Url = "https://journal.example.com/".parse()?;
+    let authorization = Authorization {
+        confirmed_by: "Meera Nair".into(),
+        confirmed_at: now - TimeDelta::days(2),
+        reference: Some("Engagement letter EL-014".into()),
+    };
+    let target = ScanTarget::new(base.clone(), authorization)?;
+    let scan = ScanSnapshot {
+        started_at: now - TimeDelta::minutes(20),
+        finished_at: now - TimeDelta::minutes(10),
+        pages: vec![CrawledPage {
+            url: base.clone(),
+            status: 200,
+            kind: ResourceKind::Document,
+            headers: vec![],
+            body: String::new(),
+            title: Some("Journal".into()),
+            forms: vec![],
+            subresources: vec![],
+        }],
+        cors_probed: true,
+        coverage_warnings: Vec::new(),
+        tls: None,
+        software: Vec::new(),
+        discovered: Default::default(),
+        cloud: Vec::new(),
+        authenticated: false,
+    };
+    let findings = vec![
+        Finding {
+            description: "Responses don't include a `Strict-Transport-Security` header, so a visitor's first request can be sent without encryption and redirected.".into(),
+            cwe: Some(319),
+            cvss: Some("CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:L/I:L/A:N".parse()?),
+            evidence: vec![Evidence::automated(base.clone(), "No `Strict-Transport-Security` header")],
+            ..Finding::automated("headers.hsts-missing", None, "HSTS is not enabled")
+        },
+        Finding {
+            description: "The journal names staff email addresses, which tell an attacker whom to write to and whose name to use.".into(),
+            evidence: vec![Evidence::automated(base.join("about")?, "`accounts@example.com`, `meera@example.com`")],
+            ..Finding::automated("site.email-addresses", None, "Staff email addresses are published")
+        },
+    ];
+    project.record_scan(target, scan, findings);
+    Ok(())
+}
+
 fn add_domain_and_network(
     project: &mut AssessmentProject,
     now: DateTime<Utc>,
 ) -> Result<(), Box<dyn Error>> {
-    let authorization = Authorization::now("Priya Nair, Director", None)?;
+    // A fixed date, so the sample's digest is the same on every run.
+    let authorization = Authorization {
+        confirmed_by: "Priya Nair, Director".into(),
+        confirmed_at: now - TimeDelta::days(1),
+        reference: None,
+    };
     let record = |name: &str, kind, records: &[&str]| DnsLookup {
         name: name.into(),
         kind,
@@ -213,6 +334,7 @@ fn add_domain_and_network(
             ],
             dkim_selectors: vec![],
             subdomains: vec!["shop.example.com".into(), "old.example.com".into()],
+            certificates: None,
             inconclusive: vec![],
             coverage_warnings: vec![],
             web: vec![],

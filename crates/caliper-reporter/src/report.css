@@ -11,12 +11,33 @@
 @page {
   size: A4;
   margin: 20mm 20mm 22mm;
-  @bottom-left { content: "Confidential"; font: 8pt "Plus Jakarta Sans", sans-serif; color: #56625d; }
+  @bottom-left { content: "CONFIDENTIAL"; font: 700 7.5pt "Plus Jakarta Sans", sans-serif; letter-spacing: 0.14em; color: #56625d; }
   @bottom-right { content: counter(page); font: 8pt "Plus Jakarta Sans", sans-serif; color: #56625d; }
 }
 @page :first {
   @bottom-left { content: none; }
   @bottom-right { content: none; }
+}
+
+.watermark { display: none; }
+@media print {
+  .watermark {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 0;
+    font: 700 56pt/1 var(--sans);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(24, 33, 30, 0.055);
+    transform: rotate(-35deg);
+    user-select: none;
+  }
+  .cover, main { position: relative; z-index: 1; }
 }
 
 * { box-sizing: border-box; }
@@ -45,10 +66,14 @@ dt { color: var(--muted); }
 dd { margin: 0; }
 
 .cover { display: flex; flex-direction: column; min-height: 254mm; break-after: page; }
-.cover .firm { font-size: 13pt; font-weight: 600; min-height: 14mm; }
+.cover-top { display: flex; justify-content: space-between; align-items: center; gap: 6mm; min-height: 14mm; }
+.cover .firm { font-size: 13pt; font-weight: 600; }
 .cover .firm img { display: block; max-height: 14mm; max-width: 60mm; }
+.confidential-badge { font-size: 8pt; font-weight: 700; letter-spacing: 0.16em; color: var(--muted); border: 1px solid var(--line); padding: 1.2mm 2.8mm; white-space: nowrap; }
 .cover .title { margin: auto 0; padding-bottom: 20mm; }
+.cover .title .kicker { margin: 0 0 3mm; font-size: 9pt; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
 .cover .title p { margin: 6mm 0 0; font-size: 15pt; color: var(--muted); }
+.cover .title p.intro { margin: 8mm 0 0; font-size: 10.5pt; line-height: 1.6; color: var(--ink); max-width: 56ch; }
 .cover dl { margin: 0; border-top: 1px solid var(--ink); }
 .cover dl div { display: grid; grid-template-columns: 45mm 1fr; padding: 2.4mm 0; border-bottom: 1px solid var(--line); }
 
@@ -98,6 +123,7 @@ th:last-child, td:last-child { padding-right: 0; }
 .evidence code { padding: 0; }
 .evidence ul { list-style: none; padding: 0; margin: 0; font: 8.5pt/1.6 var(--mono); }
 .evidence .more { font-family: var(--sans); color: var(--muted); }
+.more-evidence { font-size: 9pt; color: var(--muted); margin: 1.5mm 0 0; }
 .references { font-size: 9pt; }
 .impact { font-size: 11pt; }
 .fix { margin: 3mm 0; break-inside: avoid; }
@@ -131,3 +157,95 @@ th:last-child, td:last-child { padding-right: 0; }
 .chain h4 .severity { margin-left: 1.5mm; font-size: 9pt; }
 .chain p { margin: 0 0 1.5mm; }
 .chain ul { margin: 0; padding-left: 4mm; }
+
+/* Posture score card and pillars. */
+.grade-a { --grade: #1f5c4d; }
+.grade-b { --grade: #2c647a; }
+.grade-c { --grade: #7d6110; }
+.grade-d { --grade: #a9471a; }
+.grade-f { --grade: #8a1c1c; }
+.score-card { display: grid; grid-template-columns: 62mm 1fr; gap: 10mm; align-items: center; margin: 2mm 0 4mm; padding: 6mm 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); break-inside: avoid; }
+.posture { display: flex; gap: 5mm; align-items: center; }
+.posture .grade { width: 22mm; height: 22mm; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1.5pt solid var(--grade); color: var(--grade); flex: none; }
+.posture .letter { font-size: 26pt; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.posture .meaning { font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-top: 1mm; }
+.posture .figure p { margin: 0; }
+.posture .caption { font-size: 8.5pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.posture .number { font-size: 30pt; font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; }
+.posture .outof { font-size: 12pt; color: var(--muted); font-weight: 500; letter-spacing: 0; }
+.posture .cap { font-size: 8.5pt; color: #8a1c1c; font-weight: 600; max-width: 60mm; margin-top: 1.5mm; line-height: 1.4; }
+.pillars caption { font-size: 8.5pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pillars th, .pillars td { border: 0; padding: 1.1mm 3mm 1.1mm 0; vertical-align: middle; }
+.pillars th { color: var(--ink); font-weight: 500; font-size: 9pt; white-space: nowrap; width: 44mm; }
+.pillars .bar { width: auto; }
+.pillars .number { width: 18mm; font-weight: 600; }
+.track { display: block; height: 2.6mm; background: var(--wash); position: relative; }
+.track.unassessed { background: repeating-linear-gradient(90deg, var(--line) 0 1mm, transparent 1mm 2mm); height: 0.6mm; }
+.fill { display: block; height: 100%; }
+.fill-a { background: #1f5c4d; }
+.fill-b { background: #2c647a; }
+.fill-c { background: #b08a1e; }
+.fill-d { background: #c2602b; }
+.fill-f { background: #8a1c1c; }
+.muted { color: var(--muted); font-weight: 400; }
+.score-note { font-size: 8.5pt; color: var(--muted); max-width: none; }
+.summary > p.score-note { font-size: 8.5pt; }
+.grade-tag { display: inline-block; min-width: 6mm; text-align: center; font-weight: 700; color: #fff; background: var(--grade); padding: 0 1.2mm; }
+
+/* Asset risk overview. */
+.assets { margin-bottom: 6mm; }
+.assets .kind { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.assets td { vertical-align: middle; }
+.assets th { white-space: nowrap; font-size: 8.5pt; }
+.assets .mono { overflow-wrap: break-word; word-break: normal; }
+
+/* Attack chain diagrams. */
+.chain-diagram { display: block; width: 100%; height: auto; margin: 2mm 0 3mm; overflow: visible; font-family: var(--sans); }
+.chain-diagram .node { fill: #fff; stroke: var(--line); stroke-width: 1; }
+.chain-diagram .impact { fill: var(--ink); stroke: var(--ink); }
+.chain-diagram .ref { font: 600 9.5px var(--mono); fill: var(--muted); }
+.chain-diagram .label { font-size: 11px; font-weight: 600; fill: var(--ink); }
+.chain-diagram .impact-ref { font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em; fill: #cfe3dc; }
+.chain-diagram .impact-label { font-size: 11px; font-weight: 600; fill: #fff; }
+.chain-diagram .arrow { stroke: var(--ink); stroke-width: 1.2; }
+.chain-diagram .arrowhead { fill: var(--ink); }
+.accent-critical { fill: #8a1c1c; }
+.accent-high { fill: #a9471a; }
+.accent-medium { fill: #b08a1e; }
+.accent-low { fill: #2c647a; }
+.accent-info { fill: #8a948f; }
+
+/* Compliance readiness. */
+.compliance { break-inside: auto; }
+/* The simple report's five rows and note stay on one page. */
+.compliance.compact { break-inside: avoid; }
+/* A finding number such as #F-07 never splits across lines. */
+.matrix td:last-child a { white-space: nowrap; }
+.matrix td { font-size: 9pt; }
+.matrix tr.first td { border-top: 1px solid var(--ink); }
+.matrix tr.dim td { color: var(--muted); }
+.readiness { font-weight: 700; white-space: nowrap; font-size: 8.5pt; padding: 0.3mm 1.6mm; border: 1px solid currentColor; }
+.at-risk { color: #8a1c1c; }
+.needs-review { color: #7d6110; }
+.no-issues { color: #1f5c4d; }
+.small { font-size: 8.5pt; color: var(--muted); }
+
+/* Executive (Simple) risk cards. */
+.risks { margin-top: 8mm; }
+.risk-card { padding: 4mm 0; border-top: 1px solid var(--line); break-inside: avoid; }
+.risk-card:first-of-type { border-top-color: var(--ink); }
+.risk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 6mm; margin-bottom: 1.5mm; }
+.risk-title { font-size: 10.5pt; line-height: 1.35; }
+.risk-title .id { font-family: var(--mono); font-size: 9pt; color: var(--muted); margin-right: 1mm; }
+.cvss-pill { font: 700 8.5pt/1 var(--mono); white-space: nowrap; padding: 1mm 2.2mm; border: 1px solid currentColor; }
+.risk-kev { margin: 1mm 0 1.5mm; }
+.risk-body { margin: 0 0 1.5mm; font-size: 9.8pt; color: var(--ink); max-width: 72ch; }
+.risk-meta { margin: 0; font-size: 8.5pt; color: var(--muted); }
+.info-heading { margin: 8mm 0 3mm; font-size: 11pt; }
+.info-table td { font-size: 9pt; }
+.info-table .id { font-family: var(--mono); color: var(--muted); white-space: nowrap; }
+
+@media screen and (max-width: 600px) {
+  .score-card { grid-template-columns: 1fr; }
+  .risk-head { flex-direction: column; gap: 2mm; }
+}

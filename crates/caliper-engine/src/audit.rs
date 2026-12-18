@@ -83,9 +83,100 @@ pub async fn plan(request: AuditRequest) -> Result<Vec<Job>, ScanError> {
     Ok(jobs)
 }
 
+/// The most subdomain websites an audit scans in full.
+pub const MAX_AUDITED_SUBDOMAINS: usize = 10;
+
+/// The subdomain websites that answered the domain check's visits, for an
+/// audit to scan in full: at most `limit` (and never more than
+/// [`MAX_AUDITED_SUBDOMAINS`]), one address each (HTTPS when both
+/// answered), in the order visited, leaving out `main_host`.
+///
+/// Only subdomains of `domain` that answered with a page or a redirect
+/// count, and never one showing a hosting service's page for an unclaimed
+/// address.
+pub fn live_subdomain_sites(
+    scan: &caliper_core::ReconSnapshot,
+    domain: &DomainName,
+    main_host: &str,
+    limit: usize,
+) -> Vec<url::Url> {
+    let suffix = format!(".{}", domain.as_str());
+    let mut sites: Vec<url::Url> = Vec::new();
+    for answer in &scan.web {
+        let Some(host) = answer.url.host_str() else {
+            continue;
+        };
+        let live = (200..400).contains(&answer.status) && answer.unclaimed.is_none();
+        if !live
+            || answer.url.path() != "/"
+            || !host.ends_with(&suffix)
+            || host.eq_ignore_ascii_case(main_host)
+        {
+            continue;
+        }
+        match sites
+            .iter()
+            .position(|known| known.host_str() == Some(host))
+        {
+            Some(index) if answer.url.scheme() == "https" => sites[index] = answer.url.clone(),
+            Some(_) => {}
+            None => sites.push(answer.url.clone()),
+        }
+    }
+    sites.truncate(limit.min(MAX_AUDITED_SUBDOMAINS));
+    sites
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_live_subdomain_sites_are_audited_once_each() {
+        use caliper_core::{ReconSnapshot, WebAnswer};
+        let answer = |url: &str, status: u16, unclaimed: Option<&str>| WebAnswer {
+            status,
+            unclaimed: unclaimed.map(str::to_owned),
+            ..WebAnswer::failed(url.parse().unwrap(), "")
+        };
+        let scan = ReconSnapshot {
+            started_at: chrono::Utc::now(),
+            finished_at: chrono::Utc::now(),
+            lookups: Vec::new(),
+            dkim_selectors: Vec::new(),
+            subdomains: Vec::new(),
+            certificates: None,
+            inconclusive: Vec::new(),
+            coverage_warnings: Vec::new(),
+            web: vec![
+                answer("http://shop.example.com/", 200, None),
+                answer("https://shop.example.com/", 301, None),
+                answer("https://www.example.com/", 200, None),
+                answer("https://down.example.com/", 0, None),
+                answer("https://gone.example.com/", 404, None),
+                answer("https://claimable.example.com/", 200, Some("GitHub Pages")),
+                answer(
+                    "https://mta-sts.example.com/.well-known/mta-sts.txt",
+                    200,
+                    None,
+                ),
+                answer("https://blog.example.com/", 200, None),
+                answer("https://blog.example.org/", 200, None),
+            ],
+        };
+        let domain: DomainName = "example.com".parse().unwrap();
+        let sites = live_subdomain_sites(&scan, &domain, "www.example.com", 5);
+        let sites: Vec<&str> = sites.iter().map(url::Url::as_str).collect();
+        assert_eq!(
+            sites,
+            ["https://shop.example.com/", "https://blog.example.com/"]
+        );
+        assert_eq!(
+            live_subdomain_sites(&scan, &domain, "www.example.com", 1).len(),
+            1
+        );
+        assert!(live_subdomain_sites(&scan, &domain, "www.example.com", 0).is_empty());
+    }
 
     fn request(url: &str) -> AuditRequest {
         AuditRequest {

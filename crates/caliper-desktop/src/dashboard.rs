@@ -138,6 +138,11 @@ impl App {
         });
         ui.add_space(12.0);
 
+        if let Some(posture) = project.posture() {
+            posture_card(ui, &posture);
+            ui.add_space(12.0);
+        }
+
         let review = open_findings
             .iter()
             .filter(|finding| finding.status == Status::Open)
@@ -313,6 +318,7 @@ impl App {
         let request = RecheckRequest {
             authorized_by: self.scan_form.authorized_by.trim().to_owned(),
             auth_ref: None,
+            credentials: None,
         };
         match request.prepare(&open.project) {
             Ok(job) => {
@@ -332,6 +338,69 @@ impl App {
             Err(error) => self.tell(error.to_string(), false),
         }
     }
+}
+
+/// The posture score, its grade and a bar for each pillar.
+fn posture_card(ui: &mut egui::Ui, posture: &caliper_core::Posture) {
+    let colour = |score: u8| match score {
+        90.. => theme::GOOD,
+        70..=89 => theme::ACCENT,
+        60..=69 => theme::WARN,
+        _ => theme::BAD,
+    };
+    theme::card(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(170.0);
+                ui.label(theme::muted("SECURITY POSTURE"));
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new(posture.grade.label())
+                            .size(44.0)
+                            .strong()
+                            .color(colour(posture.score)),
+                    );
+                    ui.vertical(|ui| {
+                        ui.add_space(8.0);
+                        ui.label(
+                            RichText::new(format!("{}/100", posture.score))
+                                .size(20.0)
+                                .strong(),
+                        );
+                        ui.label(theme::muted(posture.grade.meaning()));
+                    });
+                });
+            });
+            ui.vertical(|ui| {
+                for pillar in &posture.pillars {
+                    ui.horizontal(|ui| {
+                        ui.add_sized(
+                            [180.0, 18.0],
+                            egui::Label::new(
+                                RichText::new(pillar.pillar.name()).color(theme::TEXT),
+                            ),
+                        );
+                        match pillar.score {
+                            Some(score) => {
+                                ui.add(
+                                    egui::ProgressBar::new(f32::from(score) / 100.0)
+                                        .desired_width(220.0)
+                                        .fill(colour(score)),
+                                );
+                                ui.label(RichText::new(score.to_string()).strong());
+                            }
+                            None => {
+                                ui.label(theme::muted("Not assessed"));
+                            }
+                        }
+                    });
+                }
+            });
+        });
+        if let Some(cap) = &posture.cap {
+            ui.label(RichText::new(cap.reason()).color(theme::BAD).strong());
+        }
+    });
 }
 
 fn tile(ui: &mut egui::Ui, number: &str, label: &str, color: egui::Color32) {

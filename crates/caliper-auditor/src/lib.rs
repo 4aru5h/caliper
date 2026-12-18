@@ -10,6 +10,7 @@ pub mod cloud;
 pub mod cookies;
 pub mod cors;
 pub mod emails;
+pub mod errors;
 pub mod exposure;
 pub mod forms;
 pub mod headers;
@@ -31,6 +32,9 @@ pub fn default_checks() -> Vec<Box<dyn Check>> {
         Box::new(headers::CleartextTransportCheck),
         Box::new(headers::HstsCheck),
         Box::new(headers::CspCheck),
+        Box::new(headers::CspBypassCheck),
+        Box::new(headers::CrossOriginIsolationCheck),
+        Box::new(headers::HttpMethodsCheck),
         Box::new(headers::ClickjackingCheck),
         Box::new(headers::ContentTypeOptionsCheck),
         Box::new(headers::ReferrerPolicyCheck),
@@ -43,10 +47,14 @@ pub fn default_checks() -> Vec<Box<dyn Check>> {
         Box::new(cors::CorsCheck),
         Box::new(forms::FormHygieneCheck),
         Box::new(subresources::SubresourceCheck),
+        Box::new(subresources::UnregisteredHostCheck),
         Box::new(scripts::SourceMapExposureCheck),
         Box::new(scripts::HardcodedSecretCheck),
+        Box::new(scripts::HydrationLeakCheck),
+        Box::new(scripts::EmbeddedJwtCheck),
         Box::new(libraries::VulnerableLibraryCheck),
         Box::new(exposure::ExposedFileCheck),
+        Box::new(errors::DebugErrorCheck),
         Box::new(uploads::FileUploadCheck),
         Box::new(wordpress::VulnerableSoftwareCheck::default()),
         Box::new(wordpress::OutdatedSoftwareCheck::default()),
@@ -60,6 +68,7 @@ pub fn default_checks() -> Vec<Box<dyn Check>> {
         Box::new(cloud::SupabaseServiceRoleCheck),
         Box::new(emails::EmailAddressCheck),
         Box::new(stack::StackVulnerabilityCheck),
+        Box::new(stack::EndOfLifeCheck),
     ]
 }
 

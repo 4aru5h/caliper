@@ -153,7 +153,9 @@ impl ScanForm {
             wordpress_lookup: self.wordpress_lookup,
             api_checks: self.api_checks,
             deep: self.deep,
+            concurrency: caliper_crawler::DEFAULT_CONCURRENCY,
             add_to_project: self.add_to_open,
+            credentials: None,
         }
     }
 

@@ -101,6 +101,10 @@ pub struct Finding {
     /// so an edit by the auditor never hides it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub known_exploited: Vec<String>,
+    /// When a scan first reported it, or it was added by hand. Absent in
+    /// projects saved before this was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_seen: Option<DateTime<Utc>>,
 }
 
 impl Finding {
@@ -121,7 +125,9 @@ impl Finding {
     }
 
     pub(crate) fn manual(number: u32, title: String) -> Self {
-        Self::blank(format!("manual-{number}"), Source::Manual, title)
+        let mut finding = Self::blank(format!("manual-{number}"), Source::Manual, title);
+        finding.first_seen = Some(finding.since);
+        finding
     }
 
     fn blank(id: String, source: Source, title: String) -> Self {
@@ -141,6 +147,7 @@ impl Finding {
             presence: Presence::Found,
             since: Utc::now(),
             known_exploited: Vec::new(),
+            first_seen: None,
         }
     }
 

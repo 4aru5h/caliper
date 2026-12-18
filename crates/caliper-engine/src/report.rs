@@ -14,6 +14,8 @@ pub enum ReportKind {
     Technical,
     /// One page for the owner about a month.
     Owner(Month),
+    /// The verification certificate: what a later scan proved fixed.
+    Proof,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,6 +65,7 @@ pub fn write(
         ReportKind::Simple => caliper_reporter::render_html(project, now, Style::Simple),
         ReportKind::Technical => caliper_reporter::render_html(project, now, Style::Technical),
         ReportKind::Owner(month) => caliper_reporter::render_owner(project, month, now),
+        ReportKind::Proof => caliper_reporter::render_proof(project, now),
     };
     let written = match format {
         ReportFormat::Html => write_atomically(out, html().as_bytes()).map_err(|e| e.to_string()),

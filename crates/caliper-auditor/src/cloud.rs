@@ -103,6 +103,38 @@ impl Check for BucketListingCheck {
         let mut evidence = Vec::new();
         for page in scan.cloud.iter().filter(|page| answered(page)) {
             let head: String = page.body.chars().take(2000).collect();
+            // Firebase Storage answers in JSON: `items` are files and
+            // `prefixes` are folders.
+            if host(page) == "firebasestorage.googleapis.com"
+                && let Ok(Value::Object(listing)) = serde_json::from_str::<Value>(&page.body)
+                && (listing.contains_key("items") || listing.contains_key("prefixes"))
+            {
+                let names: Vec<String> = ["items", "prefixes"]
+                    .iter()
+                    .flat_map(|key| {
+                        listing
+                            .get(*key)
+                            .and_then(Value::as_array)
+                            .cloned()
+                            .unwrap_or_default()
+                    })
+                    .filter_map(|entry| match entry {
+                        Value::Object(item) => item.get("name")?.as_str().map(short),
+                        Value::String(name) => Some(short(&name)),
+                        _ => None,
+                    })
+                    .take(3)
+                    .collect();
+                let detail = match names.is_empty() {
+                    true => "The Firebase Storage bucket answered a request to list its files without a login".to_owned(),
+                    false => format!(
+                        "The Firebase Storage bucket listed its files without a login, such as `{}`",
+                        names.join("`, `")
+                    ),
+                };
+                evidence.push(Evidence::automated(page.url.clone(), detail));
+                continue;
+            }
             let (service, files) = if head.contains("<ListBucketResult") {
                 let service = if host(page).ends_with("googleapis.com") {
                     "Google Cloud Storage bucket"
@@ -245,6 +277,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud,
+            authenticated: false,
         }
     }
 
@@ -360,6 +393,30 @@ mod tests {
             FirebaseOpenCheck
                 .run(&target(), &scan(vec![misplaced], vec![]))
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_firebase_storage_listing_is_recognized_and_a_refusal_is_not() {
+        let listed = page(
+            "https://firebasestorage.googleapis.com/v0/b/shop-prod.appspot.com/o?maxResults=5",
+            ResourceKind::Other,
+            200,
+            r#"{"prefixes":["invoices/"],"items":[{"name":"exports/customers.csv","bucket":"shop-prod.appspot.com"}]}"#,
+        );
+        let refused = page(
+            "https://firebasestorage.googleapis.com/v0/b/locked.appspot.com/o?maxResults=5",
+            ResourceKind::Other,
+            403,
+            r#"{"error":{"code":403,"message":"Permission denied."}}"#,
+        );
+        let found = BucketListingCheck.run(&target(), &scan(vec![], vec![listed, refused]));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].evidence.len(), 1);
+        let detail = &found[0].evidence[0].detail;
+        assert!(
+            detail.contains("Firebase Storage") && detail.contains("exports/customers.csv"),
+            "{detail}"
         );
     }
 }

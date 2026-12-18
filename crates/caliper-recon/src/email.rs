@@ -246,6 +246,55 @@ pub fn check_spf(domain: &DomainName, answers: &Answers<'_>) -> Verdict {
         }
         findings.push(finding);
     }
+    // RFC 7208 4.6.4: more than 2 lookups that find nothing is an error.
+    let void: Vec<&String> = broken
+        .iter()
+        .filter(|name| {
+            answers
+                .records(name, RecordKind::Txt)
+                .is_ok_and(<[String]>::is_empty)
+        })
+        .collect();
+    if void.len() > 2 {
+        let mut finding = finding(
+            SPF,
+            "void-lookups",
+            "SPF Record Has Too Many Lookups That Find Nothing",
+            HARDER_SPOOFING,
+        );
+        finding.description = format!(
+            "Checking the SPF record asks DNS about {} names that don't exist or have no records. The standard lets mail servers stop after 2 such lookups and treat the record as an error.",
+            void.len()
+        );
+        findings.push(finding);
+    }
+    // `ip4:` ranges of /8 or wider approve millions of addresses.
+    let broad: Vec<String> = spf_terms(record)
+        .filter(|term| term.qualifier != '-' && matches!(term.name.as_str(), "ip4" | "ip6"))
+        .filter_map(|term| {
+            let raw = record.split_whitespace().find(|t| {
+                t.trim_start_matches(['+', '~', '?'])
+                    .to_ascii_lowercase()
+                    .starts_with(&format!("{}:", term.name))
+            })?;
+            let prefix: u8 = raw.rsplit_once('/')?.1.parse().ok()?;
+            let limit = if term.name == "ip4" { 8 } else { 16 };
+            (prefix <= limit).then(|| format!("`{raw}`"))
+        })
+        .collect();
+    if !broad.is_empty() {
+        let mut finding = finding(
+            SPF,
+            "broad-range",
+            "SPF Record Approves Huge Address Ranges",
+            SPOOFING,
+        );
+        finding.description = format!(
+            "The SPF record approves {}, which covers millions of addresses run by many companies. Anyone who controls one of them can send email that passes SPF for this domain.",
+            broad.join(", ")
+        );
+        findings.push(finding);
+    }
     for finding in &mut findings {
         finding.references = vec![reference.into()];
         if finding.evidence.is_empty() {

@@ -10,8 +10,8 @@ use crate::extract::extract_html;
 use crate::scope::looks_like_action_url;
 use crate::{
     CrawlError, CrawlOptions, CrawlProgress, MAX_BODY_BYTES, collect_headers, fetch_file,
-    find_rustls_cause, fingerprint, get, http_client, limiter, probe_cors, probe_source_map,
-    read_capped_body, tls, wordpress,
+    find_rustls_cause, fingerprint, get, limiter, probe_cors, probe_methods, probe_source_map,
+    read_capped_body, requester, tls, wordpress,
 };
 
 /// Requests each of `urls` once, and repeats the TLS and CORS probes.
@@ -26,7 +26,7 @@ pub async fn revisit(
     earlier: Option<&ScanSnapshot>,
     on_progress: &mut (dyn FnMut(CrawlProgress) + Send),
 ) -> Result<ScanSnapshot, CrawlError> {
-    let client = http_client(options)?;
+    let client = requester(target, options)?;
     let limiter = limiter(target);
     let started_at = Utc::now();
     let known: HashMap<&Url, ResourceKind> = earlier
@@ -98,6 +98,7 @@ pub async fn revisit(
     }
 
     let mut cors_probed = false;
+    let mut discovered = caliper_core::Discovered::default();
     if !slow_down
         && (!pages.is_empty() || !cloud_answers.is_empty())
         && !urls.iter().all(|url| cloud.contains(url))
@@ -106,6 +107,11 @@ pub async fn revisit(
         let (answered, page) = probe_cors(&client, target.base_url().clone()).await;
         cors_probed = answered;
         pages.extend(page);
+        limiter.acquire().await;
+        if let Some(methods) = probe_methods(&client, target.base_url()).await {
+            discovered.methods_probed = true;
+            discovered.allowed_methods = methods;
+        }
     }
 
     let mut coverage_warnings = Vec::new();
@@ -129,7 +135,13 @@ pub async fn revisit(
         Vec::new()
     };
     if options.wordpress_lookup && !software.is_empty() {
-        wordpress::look_up_latest(&mut software, options.timeout, &options.user_agent).await;
+        wordpress::look_up_latest(
+            &mut software,
+            options.timeout,
+            &options.user_agent,
+            options.concurrency,
+        )
+        .await;
     }
     software.extend(fingerprint::identify(&pages));
     Ok(ScanSnapshot {
@@ -140,8 +152,9 @@ pub async fn revisit(
         cors_probed,
         coverage_warnings,
         software,
-        discovered: Default::default(),
+        discovered,
         cloud: cloud_answers,
+        authenticated: options.credentials.is_some(),
     })
 }
 
@@ -227,7 +240,11 @@ mod tests {
             .collect();
         assert_eq!(seen, [("/a", 200), ("/b", 302), ("/gone", 404)]);
         assert_eq!(scan.pages[0].subresources.len(), 1);
-        assert_eq!(hits.load(Ordering::SeqCst), 4, "three pages and one probe");
+        assert_eq!(
+            hits.load(Ordering::SeqCst),
+            5,
+            "three pages, the CORS probe and the OPTIONS probe"
+        );
         assert_eq!(other_hits.load(Ordering::SeqCst), 0);
         assert_eq!(events, 3);
     }

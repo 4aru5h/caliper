@@ -1,0 +1,1234 @@
+{
+  "005076652a6cb69e7c5ae18e3ff209f576075fefcf3d6eb5f1ec6d4daf013ca2": [
+    "jquery",
+    "1.11.3"
+  ],
+  "010e0edfa79f274ee5e46c224cd6b7955182ee160e84e2cf84d921a6e1f5dbeb": [
+    "js-yaml",
+    "4.0.0"
+  ],
+  "03b845e7dc5e5212f85bce07eac642c058ef9e5af3c2ca19cf394c1a147b5de1": [
+    "chart.js",
+    "2.3.0"
+  ],
+  "0446bf30d0621cbeae23af9b6f800cdfd0ce23b14ab499b32ff9bef42457a307": [
+    "axios",
+    "1.19.0"
+  ],
+  "048275f307d9c1b379322d4287cdd102b63370f1e82214d90ce262adfe8c406d": [
+    "dompurify",
+    "2.1.1"
+  ],
+  "04e5e66c9ab298f82bf0ad4f83ec2bf71f348825f8665db414ad1f2a2055faf5": [
+    "chart.js",
+    "2.7.3"
+  ],
+  "062ae29313ee39ed88aff43025ed2ddec64218b3a3bb5801aad00a0da36cd80e": [
+    "jsrsasign",
+    "10.6.1"
+  ],
+  "06f366e16cfe984f38eb2023c1447e6ef80f44defebe2ef407bcd5cc6aa9d9c6": [
+    "highcharts",
+    "12.6.1"
+  ],
+  "08fd79a5345256000cfb3da1e544f6944e10f4813c6ae8b27ca424056dd62240": [
+    "jsrsasign",
+    "10.3.2"
+  ],
+  "09e264ccde4b7a89d35f11317859e6fbf9937cfc8d932ae577a63967b640d3bc": [
+    "quill",
+    "0.19.14"
+  ],
+  "0ad22183f6319b31b37178655c980fd47d48d49b647d534fab9e52ecce43f636": [
+    "markdown-it",
+    "14.3.2"
+  ],
+  "0aeb4ecf1091b9c52c9fa0ba4dc118b1abafbd88a51278935e574f6baff0bb49": [
+    "moment",
+    "2.22.2"
+  ],
+  "0b22136fcadd427fe1c6f9350a35cd905fae46bb838eb12dd430b525ff49adb8": [
+    "knockout",
+    "3.2.0"
+  ],
+  "0b9c677ecd15bf9ba18132c40a10a02a772a3eae1f30a6e60f74c525b644e7d4": [
+    "sweetalert2",
+    "11.21.2"
+  ],
+  "0e88d4656a32d2776666c8edae2fbe66e213dd5eb5b71647c153c831a95ea8eb": [
+    "ua-parser-js",
+    "1.0.32"
+  ],
+  "0ee348355aff3a31d3df65d413d2ade9363fe95c5bc860db238483aa68bf6b1e": [
+    "dompurify",
+    "3.3.3"
+  ],
+  "0f53882b64a6ddad618bc1eb1ceb29b70ab9118b24b7236ef03c4053475380ee": [
+    "handlebars",
+    "4.7.9"
+  ],
+  "102565763e8b1132b607be6e354f18411010d22f0e9c57a3b89d80714cdd2a2f": [
+    "ckeditor4",
+    "4.18.0"
+  ],
+  "112cdacc87e937e349425465a1a41203916795ca590a7d96f891b4d50a051db1": [
+    "knockout",
+    "3.0.0"
+  ],
+  "122c50bcdc99c7e4a39e91656797650670aaef20b563ad3ca0e64d4edce88e42": [
+    "jszip",
+    "3.1.5"
+  ],
+  "12fc162cd461e836cd9fa6660ce71fe2dd8ee92711bd75582d30b2357460e83e": [
+    "summernote",
+    "0.6.16"
+  ],
+  "13956ad5d7b246327e43dba4de248d212e2a6c28b45cc1f1a6216754f61b0fe6": [
+    "lodash",
+    "4.12.0"
+  ],
+  "14455d60e41d03ceb5eb570bbd3851150a57a1587b541a1b777ec6abb38b0278": [
+    "lodash",
+    "4.10.0"
+  ],
+  "150684543c9c29727ee3da74310d871d099ba28d495971bb46acb2851c4c0c0e": [
+    "handlebars",
+    "3.0.8"
+  ],
+  "1731ed8db4b4b7e1ed1824c45e25aa380624516025d710016c586af9a8f1a532": [
+    "bootstrap-select",
+    "1.7.7"
+  ],
+  "17f5dd6b9f123dd7140abfb18521b3f4c036cd004f6f40121182a8865f140877": [
+    "katex",
+    "0.11.1"
+  ],
+  "1837f9cabf5bc2d92e457ff6cc1e029335c031016949c89cd14f5c82694f740c": [
+    "angular",
+    "1.2.32"
+  ],
+  "18cda9542912b64c75936a6702ffbcb9c178cb8a189dee87a1e6e9581cd3dcf0": [
+    "sweetalert2",
+    "11.13.3"
+  ],
+  "193d07aba4d5883cf03985f43885308d28b4e9357b41ef9e6a72474d1514855d": [
+    "showdown",
+    "1.3.0"
+  ],
+  "198838c1138d5cf5b2bef9ca2c450f6cbf1e31ad5c97b65a7bc256db57d884df": [
+    "angular",
+    "1.3.20"
+  ],
+  "1998cd1a698738e6e31fd6c42750b62b59b6ccdd00781df60d4328e9e6d339de": [
+    "jsrsasign",
+    "10.8.6"
+  ],
+  "1a54e8dfedb83ccbd5ba4386768613d603d0b274dcb9077b3f5ffea208d1f4e2": [
+    "axios",
+    "1.11.0"
+  ],
+  "1a9402868236ae5459fa1beb0a85a112a705e102ce0a639d6d3b2be0bc7e7f0c": [
+    "prismjs",
+    "1.26.0"
+  ],
+  "1b9128d639489d210f05c16a3e90a0aee36f488dfa3d5c48014676ad271ebbf9": [
+    "validator",
+    "13.0.0"
+  ],
+  "1bd370e5454a4bd4f29729a22b3acca51e9c9fdd3daa7d975db485c4c9f2dc2b": [
+    "sweetalert2",
+    "11.19.1"
+  ],
+  "1c2816531b4b7492509256ec31200d9b262e2e8af55443641d0fc742533e1255": [
+    "js-yaml",
+    "3.15.1"
+  ],
+  "1c8a044060c97fc5915d66c3e31ea36647010811e08ca8788dc31dab41580ede": [
+    "chart.js",
+    "2.9.3"
+  ],
+  "1d3d0398901d8a9685f55b0847e2d6d6b823d0e09fb8388947b99df5bf84cdd0": [
+    "highcharts",
+    "13.0.2"
+  ],
+  "1de14f636445eb913a8dd12922a6ad989998e83143f4a642154573f25dd98c68": [
+    "markdown-it",
+    "13.0.2"
+  ],
+  "1e48fefd331dc101f59cc10f0e09d7304af6ec5d8562a81ff3a6996e74567df0": [
+    "pdfjs-dist",
+    "3.11.174"
+  ],
+  "1ea673e6b62adaca84aead77d0f6e842ff955187717629e20ef30aa89a0a11c9": [
+    "jszip",
+    "3.6.0"
+  ],
+  "20dcedfb52ee9beb08bd87efe9ae1ca280c783207528dc12c2eaa5876ebda92c": [
+    "angular",
+    "1.5.11"
+  ],
+  "21712c814b8fa7e6722678e5e5ffafc463b9771e2b4669443f774509453c5248": [
+    "summernote",
+    "0.7.3"
+  ],
+  "22602e036c1e21dbd1cd85052429f7a7f6fb9c1d2c344521dae44d13cd80e1f6": [
+    "tinymce",
+    "8.9.2"
+  ],
+  "227b0d7444756f6c547b03fea4a0942699218aac0782a88f5c394893b1b306ee": [
+    "katex",
+    "0.15.6"
+  ],
+  "22d43fb5d5aace1741e658b976b95fab4fd03db753a8992e51e74fc3355f24ad": [
+    "ckeditor4",
+    "4.22.1"
+  ],
+  "23826955fb8f3dd73b1cec5e3ec731e15863af051346959d0ce96b44b9cc45d1": [
+    "marked",
+    "0.7.0"
+  ],
+  "24f4189e691f5bdbedf334c8dad1274dc6daa7c60bfa3b8a76ec0636b6ecc4d3": [
+    "showdown",
+    "1.5.5"
+  ],
+  "254ff1c5e2e61fb4ca814319371957d527028669856bd8899f2a46781b1020ee": [
+    "jszip",
+    "2.6.1"
+  ],
+  "255e722adef66e6f6bcfc3dac305b6bfd03962c276e549aa6d53c0d5146e20d5": [
+    "jquery-ui",
+    "1.10.5"
+  ],
+  "259620481ec9cb30f40cb8576a87bb91b2f93428a97c7f35869e93d383da8b75": [
+    "bootstrap",
+    "3.1.1"
+  ],
+  "2734c72cfa0f56cf82cc388c189a2064dc49a11f497ee8665b3e6d2c1f98031c": [
+    "bootstrap",
+    "4.2.1"
+  ],
+  "27829b1d29e3fb532d761987d4057275d1e9ecdd3eaf4b4c40a29382590b820e": [
+    "underscore",
+    "1.4.4"
+  ],
+  "27ee7707ceb843283e3c4e32815620dc970748ecf32e0cc01145cef54ace7fa1": [
+    "bootstrap-select",
+    "1.11.2"
+  ],
+  "28718c34cd03dbf021e769e4b47ab33be318fb9ef4e2d0aa05e6dadb2beb7e27": [
+    "chart.js",
+    "2.8.0"
+  ],
+  "289058c242e0d5291fa5b90766e4c23f42f3f69195f889a0014fb1ada0d66060": [
+    "swagger-ui-dist",
+    "3.51.2"
+  ],
+  "2956defeac7c14485ad3b7b76f99e0fe57831ed8ab0bff6457c03efad4efb255": [
+    "highcharts",
+    "12.0.2"
+  ],
+  "2abd40e780aac0d0cff59e3d49196e0bb48365d551bef8e39f479ebeffa64281": [
+    "bootstrap",
+    "4.1.3"
+  ],
+  "2b7597958bf0f55fa0f51d7d05dfa9c9aba59b1b1b44a96725777e2a69dfcb48": [
+    "showdown",
+    "2.0.4"
+  ],
+  "2c423fd07e3beb9ac9854df4429ef04423956d68c05b8b081abd11ef97910e92": [
+    "dompurify",
+    "2.2.9"
+  ],
+  "2d6f088ccd7fa29e2d22c52b5c49535e9d3170ce62f9d0045485abd168fab2df": [
+    "node-forge",
+    "1.3.3"
+  ],
+  "2ddbcec271207e6c3fc344ea678a258b5bee26739c0d0df5516d181dd6de03b5": [
+    "validator",
+    "13.11.0"
+  ],
+  "2f763b0973b4683b99e5641df1fb13cf3878510f1e0327a591d4cbd794e42d1a": [
+    "moment",
+    "2.30.1"
+  ],
+  "30266928acc852cd3bb6f30ff6bc51ac031b9963ae3b40d7f3639d1212fbe0db": [
+    "underscore",
+    "1.12.1"
+  ],
+  "30ab68c149bfb82bb5e65e3476b54176c79eb0d56896bc368c4ab51e07239560": [
+    "showdown",
+    "1.6.4"
+  ],
+  "31ddbd63740c478973d15155a24c7b0680c148993ca75a80f580e47bc566ea76": [
+    "axios",
+    "1.16.1"
+  ],
+  "32f60841da721d19089f1d68425418404c5d8ddaaf9df784d8b688c973f0ebca": [
+    "ckeditor4",
+    "4.16.2"
+  ],
+  "32fb3decc4233d88415d83d2554f383cd98b23fb0744e96d57474672f370871c": [
+    "prismjs",
+    "1.20.0"
+  ],
+  "33d5d79c5f06aee16f3f4e577b87bb4ec09435d1c4811bd7f73f299b492fdc51": [
+    "underscore",
+    "1.5.2"
+  ],
+  "35ffc6045f8906be5bd08b64bfaefd69f4f232dfc828858a4a7d1d9d80aaad51": [
+    "dompurify",
+    "2.5.9"
+  ],
+  "362168d1b7a31cdb364a3e96a795504c4376ab134ff2a40f6c11cb571f252fe2": [
+    "jspdf",
+    "2.2.0"
+  ],
+  "3800a39c5bc16752b74e14ed33676dcac937b33b9334dee5ac5800ce1c78256e": [
+    "ua-parser-js",
+    "0.8.1"
+  ],
+  "3856c59891663be4cb1adf2515f9ef5ebc0bed88551639e7b90939b0e2dc1900": [
+    "knockout",
+    "3.4.2"
+  ],
+  "3903c07b9f3d1a1fe0a367fc4f44afb77760e6c2daef395619530ed6a4b03720": [
+    "react-dom",
+    "16.1.1"
+  ],
+  "3a261a9ccc36fab7942583359ba1b209abdf28c0bc9cd1f9ced4fa94e14b1682": [
+    "handlebars",
+    "2.0.0"
+  ],
+  "3a6e85ec9631abeabb8b937dcb8843d56836f03fa4fcd3d2d80c0b6b02ee174d": [
+    "jsrsasign",
+    "10.5.27"
+  ],
+  "3abec75692735d0664a10337b1403620f8edf2b4cb4b9fc5216dea2e623b1f34": [
+    "moment",
+    "2.29.4"
+  ],
+  "3b2bee9979a6b0d31612f6d6740699a7981aa06a492fa6272be508670d2a87b9": [
+    "validator",
+    "13.9.0"
+  ],
+  "3bbdb3f6edeef86f4f6fd9840939e2a1fa17f122da4dfb639e769e1659461009": [
+    "highcharts",
+    "13.1.0"
+  ],
+  "3c4e29a28bd6968b14da59743b3a2767059c599d4145c43c62b7433aae9b02d3": [
+    "markdown-it",
+    "14.2.0"
+  ],
+  "3d12939686e637edd9a3af5b77bd567cb486047fc5c2900dd8d57e0b2ee37561": [
+    "quill",
+    "1.3.7"
+  ],
+  "3deccc52415f34c06a631aaab23481736f84635add3d0a96d87f61b487556cc9": [
+    "validator",
+    "13.1.17"
+  ],
+  "3e0a4956d669cb28276e01b07dc2b29ddc7836f355e679c4cda6011eddc2e200": [
+    "underscore",
+    "1.7.0"
+  ],
+  "3ec6c5ca3326764f461098109c6a3d5c14c05800c504891a71d6beddbca046f8": [
+    "bootstrap-select",
+    "1.10.0"
+  ],
+  "3eeeb135a5d976929543e9b31efabbf5ca037c5e0b6e869f85c87865f9b8138e": [
+    "jquery",
+    "2.1.4"
+  ],
+  "3f15c03e7f5adecd92faf97a6d2263e93e2b0686882325fa66964a9122650762": [
+    "jquery",
+    "3.0.0"
+  ],
+  "3f36c0d2764a45cf8c9c4860420a0f242b6b4477d31a51f26bf8231d9d0e15e6": [
+    "node-forge",
+    "0.7.6"
+  ],
+  "3fec8de0831c3da1674ee68453282d6356c567c10e9e0f1abdb2c7c7d1dc61dc": [
+    "marked",
+    "1.2.9"
+  ],
+  "4109ddc474ddde1e6c9d99d9af34bad4885508b7edadd1c72f38d6688027b421": [
+    "underscore",
+    "1.9.2"
+  ],
+  "421a8395a20ad992ad1eba332fe64a9d22e58ab2bfcaafeab9bf3d0ad86eaa7e": [
+    "handlebars",
+    "4.0.14"
+  ],
+  "4248f096a6a0b6d853c678927e06af4e96fd885a8d8ff779c78b99eab9e240dc": [
+    "validator",
+    "13.15.20"
+  ],
+  "427c11c0b987e652a0fa278851277deb15649a2f0fabd18db36f1607b39d9187": [
+    "dompurify",
+    "3.1.7"
+  ],
+  "45fbe318fea878fdc0a111913dc1f87894b2c439360d0228c086ef313f213efc": [
+    "katex",
+    "0.17.0"
+  ],
+  "4916606142166e8cbb8289b054f2bbb6a4a991d85dfcdff99c20f75cf7931c57": [
+    "handlebars",
+    "4.1.2"
+  ],
+  "499c96ac8eb7f0f7e3c179ed23080811cdb4f3e63957fa9177a6c8479768dbb7": [
+    "vue",
+    "2.7.16"
+  ],
+  "4bc50cf10bf82ce135ddfb4cf4526006ebf00419b9a2bb6bfc772de657862006": [
+    "lodash",
+    "4.13.1"
+  ],
+  "4de77172e9487b24e55e874284690e66b911821125c361a828bafcc32a5939f1": [
+    "ckeditor4",
+    "4.15.1"
+  ],
+  "4f832eb2e911cb43614e2b9be7083e8c40cc5fefc8512f59b6b5c4ff468841d5": [
+    "bootstrap",
+    "4.0.0"
+  ],
+  "505f78ae0619cf01049d8e05249f2c9cee7b8b83f67be69473a16c4c963e6562": [
+    "ckeditor4",
+    "4.21.0"
+  ],
+  "50e57e0257158b8e1b1dbf7ada5491d1eb6035b8880e5c6cfbdcb43ff79a233f": [
+    "handlebars",
+    "4.3.5"
+  ],
+  "515b3aff647d6e9395034ec1d6c0812ee5b2c0d289c214a49afbe3dcdf63db1b": [
+    "node-forge",
+    "0.10.0"
+  ],
+  "51c92d70f9040fcc5f8178ae28d19fc49b67d9a7cd7e411ddc72f09e6b69e907": [
+    "lodash",
+    "4.16.6"
+  ],
+  "5245be8a58b05a7b9048e73b2ca42df19fc06c031d897fad8ce0900ce1dc7dcf": [
+    "swagger-ui-dist",
+    "3.50.0"
+  ],
+  "53acbc4b0d71a44a0c7e68ddccd6e92fe6a03b272ff034a02e033d12719dfc1f": [
+    "quill",
+    "1.2.6"
+  ],
+  "5412e2bde4cac9464c13325deb3da685fc48ab3dd90130ae54c6b03d91b321f0": [
+    "moment",
+    "2.23.0"
+  ],
+  "5505a962747a18a4bdf8b80e8af5f88eb1c75754f3e698f0cfdcfa210447f6be": [
+    "swagger-ui-dist",
+    "3.52.5"
+  ],
+  "55c5c0978a3b4145fe00a23bf83c1c5fa1c7b57fc1110e88eeb979fe07452a0e": [
+    "marked",
+    "2.0.7"
+  ],
+  "575a625e76a65c5cdfe526147c20371ce33822e5672addcd94370fa4dc6bcb5e": [
+    "jszip",
+    "3.3.0"
+  ],
+  "57bc3a2e9ec94bd5693a7851df6e5eaaf4475f260bb03474171983a3730128d0": [
+    "node-forge",
+    "1.1.0"
+  ],
+  "59d881b925b77daff84ec754e94eda9f6ac3d92eed35c90a6b51ca62f0b80955": [
+    "jszip",
+    "2.7.0"
+  ],
+  "5a6193ba23117d4d037b3406d25fa508df5e16aee4c40043f1e833742d76d374": [
+    "axios",
+    "1.14.0"
+  ],
+  "5aa58b39b1b505c868c4cb64e82ca632e58c3943ce738e852498cdf03bc826c7": [
+    "katex",
+    "0.13.24"
+  ],
+  "5c54dd4de07831f24d98117fe6597e085cc26d088a01a714a0cd518c212e3f17": [
+    "dompurify",
+    "3.2.7"
+  ],
+  "5caf6064f1d474bc9cac3023f31a901e1b8db4041c1f1cafda0b931759eed130": [
+    "moment",
+    "2.28.0"
+  ],
+  "5ef889a83c52a2b5760c9613d699f81044475da8de2dbd3b29020f959d31e78e": [
+    "bootstrap",
+    "3.4.1"
+  ],
+  "61be96eb9caa417be2e2205aee94d7c45cc86b724341ff628e94bdb8bf5a9b08": [
+    "jspdf",
+    "4.0.0"
+  ],
+  "625ca67cea6e7a6bec906aff94bc87e9d4dc338dd0a78bbd8307a579aac84fcd": [
+    "marked",
+    "3.0.8"
+  ],
+  "628acc06ab346c96314f934fb7dc646937ff72ea3725d33c488abff8ade2e839": [
+    "moment",
+    "2.26.0"
+  ],
+  "6302a8389801e4de62fbd89d96931f9aa818824c2d94e90e2547fe5a38732c02": [
+    "prismjs",
+    "1.24.1"
+  ],
+  "63b0b4fa0551bfb13c4d4f4053815620f41a3332790288990c895875b76dc31e": [
+    "quill",
+    "2.0.3"
+  ],
+  "6514f04b8b27f5b86c1b7530a53472f731ab8a6a9564c6651cdbc4fb6a9a0512": [
+    "underscore",
+    "1.6.0"
+  ],
+  "65d206e95fcfe062ae5b5125c7e6f05de5a44f435e84fe572c3fd2232f00bab8": [
+    "vue",
+    "2.2.6"
+  ],
+  "65e6f2b223d79f78cc13bc072e5ee6f36374495d78b986af2795e906237eef76": [
+    "sweetalert2",
+    "11.16.1"
+  ],
+  "6600ac3e4cfb15193f75aa944f049ad053a2b01483da128301af6a4817ca91a9": [
+    "sweetalert2",
+    "11.14.5"
+  ],
+  "67e9e5e4ef73c73f83aa5f2e6cf9d000568805ce5a53d459b9f0e78b152eb26d": [
+    "knockout",
+    "3.3.0"
+  ],
+  "6865e62b3976d9274861960cf4788cb6457204f00be441f23775f57a061ebe7b": [
+    "jspdf",
+    "3.0.4"
+  ],
+  "687e39937af6f30b38057642ba749250aeda55dfad2bd6f7503a0ad04ae2ee9d": [
+    "jspdf",
+    "2.3.1"
+  ],
+  "68b9115510b8cedb9909a10de7799c94c0707481296f755c0a8888cb8fcde216": [
+    "katex",
+    "0.18.1"
+  ],
+  "68ee75018072e4fd0f26cd9206bfbfcb180c938b5601aee06416672107ecc448": [
+    "jspdf",
+    "2.5.2"
+  ],
+  "6954ca0a05a2de1c4fc08f0f50085d6c0477af9952bd94300f612e71606e0222": [
+    "moment",
+    "2.27.0"
+  ],
+  "6ae50ff6f9824bfa7c034a67a47363bc46f99261b17482aa7a98e872398626ce": [
+    "react-dom",
+    "16.2.0"
+  ],
+  "6afd53bf2c2d67866ac828ffe8776d087489767f341c0cd380405326dfcef2e7": [
+    "underscore",
+    "1.10.2"
+  ],
+  "6b3ab054415c047e0ff9f4304418454b2e672c5fb139d16953316e552c852d9b": [
+    "prismjs",
+    "1.21.0"
+  ],
+  "6d9d6d66e448f13d98105dfc2122430e84934f61eaf9c70d36d8309bc088f292": [
+    "node-forge",
+    "1.4.3"
+  ],
+  "6de69d3256186ef62119ad793842f8776268e3345cfe397345b0422345be587e": [
+    "jquery-validation",
+    "1.16.0"
+  ],
+  "6e85f4614f3aac92d17d13760f2ba0f61d488271d6345f5a7727caa51321b1ae": [
+    "highcharts",
+    "12.3.0"
+  ],
+  "6eded89b23842b87afe22ac67361cb7d105b367230cbd9ad852b5e1f3bbd4dff": [
+    "react-dom",
+    "16.0.0"
+  ],
+  "70706ea2b0544d9aaf3415082bca0edb9bb25d46a06e5870ac54fdc4398dea11": [
+    "react-dom",
+    "16.4.1"
+  ],
+  "723558e42a9ef6868a9f4fda8a380ffd21b417bec6a0816e558948fb8d391010": [
+    "axios",
+    "1.17.0"
+  ],
+  "72f2bfee4f7f44e6649760df2046d019c2d23b475823b2f3264ec6c88aa35ced": [
+    "urijs",
+    "1.17.1"
+  ],
+  "736173659d4431b8a53a08aacc1bec3ad3a2f44df5209c09d76c265374698302": [
+    "jquery",
+    "3.4.1"
+  ],
+  "7581a5b5e3b13196d3ec6ab8cb95478460da27595a63dd4fc262ef49dd58023b": [
+    "prismjs",
+    "1.29.0"
+  ],
+  "771a909a554731e8c862d993bff4d4ba8bbe6b76331bf79049908d972f0d1ea7": [
+    "showdown",
+    "1.9.1"
+  ],
+  "77dc7ce0cba68933766ea9621ffd77850f1417985dfe327e4d5c88d6aff86119": [
+    "handlebars",
+    "4.5.3"
+  ],
+  "7946ad66c0ff4385deaff51219469f5ccf1e7004c8455777c3c0e901145b5d27": [
+    "tinymce",
+    "8.7.0"
+  ],
+  "79823db39e6508bb4a651862a6e082713055e5d0439d56b66015cbf2016352a8": [
+    "vue",
+    "2.1.10"
+  ],
+  "7b5436d1163a38eaa4c4922707eed626c26fc529ef113c4f4199176d40754018": [
+    "jquery-validation",
+    "1.15.1"
+  ],
+  "7bf844303e84aa4f3daf5394b3e9b02c40d00a25da94839289d6cc73e751b5c4": [
+    "quill",
+    "0.20.1"
+  ],
+  "7dc2f259de13271bd32d67ca34be017edf3b7c019a47e089407d264e9f00dda5": [
+    "tinymce",
+    "8.3.2"
+  ],
+  "7f37ab39a62e37e6d46a04b04e43de1b9cec4b41718bdf53f9ea52f3ae97b656": [
+    "prismjs",
+    "1.22.0"
+  ],
+  "7f7df91cc94f759f2f7f67ab49b30d6eb56d015c6e6dadc39597bff1a9061581": [
+    "lodash",
+    "4.9.0"
+  ],
+  "80cafa61d2c775dc8044bcada6f04a2fcafe60ce354faed979b0ce34cc18dded": [
+    "highcharts",
+    "11.4.8"
+  ],
+  "8488a3a8595260d49dc19f4b120ef2ab84677181fab202a56952052bc552da47": [
+    "tinymce",
+    "8.5.1"
+  ],
+  "8603b20b548270423fb03c2138c16f5f863ead4c48eb0999167df869e2eef8a6": [
+    "jquery",
+    "3.3.1"
+  ],
+  "8708d202e32c01ce3e81e180d0731c15fab9ef536e972daad00b9573f6b5d340": [
+    "prismjs",
+    "1.27.0"
+  ],
+  "87818c1629eb28e84fd43ccdfc7b0906d1154e927edb08bdf5c9a2e0d322916a": [
+    "showdown",
+    "1.2.3"
+  ],
+  "888fb6de721fb6de5806e3fda71ef5ab647a7b14b1aa05832c96b6349b29fd6f": [
+    "jquery-validation",
+    "1.17.0"
+  ],
+  "88ef3e0121f0e4ccbcd2fbbb57403f52784cd06ea79c10c85eca9fc2530c662c": [
+    "swagger-ui-dist",
+    "3.47.1"
+  ],
+  "88f1816bfb8539daebba51bbc07dc624eae7a95a6b78f30aa81fa8f182db24a7": [
+    "datatables.net",
+    "1.10.25"
+  ],
+  "8913ce6d44dcbb4619f6f8cd6f238959fd573236ba9f80e08a47f297f56f4731": [
+    "angular",
+    "1.6.10"
+  ],
+  "8a32f9e76a2ea467ac5a43b66f2c3ad94a2f53766b4e060f224c26567a25e78a": [
+    "summernote",
+    "0.5.9"
+  ],
+  "8ae9a41def07afb4166b08e3143071437d1867e5f26e6bd907899a8b50bbafbb": [
+    "bootstrap",
+    "3.2.0"
+  ],
+  "8b30979556b32ea156daf6c82bf057462a23b9cd1196e390fa0aa0cf965b0067": [
+    "swagger-ui-dist",
+    "4.0.1"
+  ],
+  "8bd50eed835885212f3c54c590746a69422c68a348acdbac00671da96244719c": [
+    "pdfjs-dist",
+    "3.10.111"
+  ],
+  "8d3f82cee2413e3d3367cb9bb731b8d97a9fe7b9b442bdb3ea5974f0e4cf91c3": [
+    "jspdf",
+    "2.4.0"
+  ],
+  "8d43acdb57b2cf5a34732113500b0abf8fe1cc48c899408fb0fe840c97724141": [
+    "chart.js",
+    "2.4.0"
+  ],
+  "8d54f6b9fa839af0422eef21807f2698b3aa0d3899f3631fa6a4c64d4ad6ffd7": [
+    "axios",
+    "1.10.0"
+  ],
+  "8ef12efd716b6bc5b8400b0def0ca0164c38572a960146e9484a41e596d147da": [
+    "jszip",
+    "3.4.0"
+  ],
+  "92abccadd8618f5891ee10935faa2159f9c622798be69a8117eb74f803ab9d66": [
+    "jsrsasign",
+    "11.0.0"
+  ],
+  "93cba30e6bc3dff633e0dc8b08c70c09eaaffffbb655ece25e1da86c62190c53": [
+    "jquery-validation",
+    "1.14.0"
+  ],
+  "9444132774aa26734adde5b6de08a92f115b6e6cac13deb89fae7650d09930f5": [
+    "showdown",
+    "1.7.6"
+  ],
+  "94e00b922aa7dfd1978dc3eba217969149139b19cb52f19ae57bbf207483366c": [
+    "katex",
+    "0.14.1"
+  ],
+  "9591989800fed6f682ee78693a264aa245da2e1133c79e98b62333055f54ad70": [
+    "swagger-ui-dist",
+    "3.49.0"
+  ],
+  "96c324b83c5946c4391626096042ec440e5c3951af5dc50d2ae5fa87f5965a90": [
+    "swagger-ui-dist",
+    "4.1.2"
+  ],
+  "985c0fb435de20c79ee4b0c878a01607186af1d6c9c34d7e4fcd8bdaeaa9fa9b": [
+    "sweetalert2",
+    "11.22.3"
+  ],
+  "9a7bba14f005de02292e62acd086356d99b08af578c08262f81fab8fea39184a": [
+    "markdown-it",
+    "12.1.0"
+  ],
+  "9c824a378df8b4b38d92bbe1c5c0964ec35078193322c16f48c4bb05b4411058": [
+    "prismjs",
+    "1.25.0"
+  ],
+  "9c8f30063168f06eccd5348f0f4ecf00e87889c84eaf5a31be58e6603468e815": [
+    "ckeditor4",
+    "4.24.0"
+  ],
+  "9f643b12f39421ad2d7700d8ba9b2c419510efc273a886497e7ff68663516b50": [
+    "highcharts",
+    "12.4.0"
+  ],
+  "9f6de66a6df7c9e578149120458c75e3e6ee0912f8ecd1c0f73fb46b44a447f8": [
+    "marked",
+    "1.1.2"
+  ],
+  "9f80edbae959e604e4beebd374b3f59d0ec68d0104a157206de640f9241e71c5": [
+    "highcharts",
+    "12.2.0"
+  ],
+  "9fdc32f362972db83a2bb86129c8290365fcbc8c95fee4f3cc7b0746c4fa630f": [
+    "vue",
+    "2.4.4"
+  ],
+  "a09ff3b7444003f06b9f4c244b8ba90503a2f2755819f373f5a45d2304c5bbee": [
+    "jquery-validation",
+    "1.18.0"
+  ],
+  "a0a93bdab5f84c87d16d2c91dd704ccb48c2164d17ac09a52dab851ec7eff0e8": [
+    "knockout",
+    "2.3.0"
+  ],
+  "a1f84164ec4c1b9677c3aedc626b64c751a8a120ad1048dd07c9fe2a3dd82047": [
+    "tinymce",
+    "8.6.0"
+  ],
+  "a29d2961d3146de5949d78ac7c1a9d93ae54955bad22a6db4fbe836e88e8bf48": [
+    "katex",
+    "0.16.47"
+  ],
+  "a2b50d914ad6e8c07b610de3bac740404aa309eb3c3b0b3240e6056c75a6ba78": [
+    "jquery",
+    "3.1.1"
+  ],
+  "a2fc16ba489074cf8dcb8890d169f037924fb2852bf2ccf55051a190a5480b86": [
+    "quill",
+    "1.1.10"
+  ],
+  "a39f8bf4fca28444a3203e31bffbdbe97e8c136880f8cfc5a49ed877078ec046": [
+    "validator",
+    "12.2.0"
+  ],
+  "a4a925f796909c484491e96b7ab9f3c538b76c80fd245422f2a1d1dc6d834b7c": [
+    "js-yaml",
+    "4.2.0"
+  ],
+  "a566e2f1b4caf0df80974ad49ea1328f946026a2a25237f403c7e2dab20a9e6c": [
+    "urijs",
+    "1.18.12"
+  ],
+  "a7653f6f97cee98937bf9a727603c5917db6ac8c19e3c0902f1dfa0d29da9a37": [
+    "handlebars",
+    "4.2.2"
+  ],
+  "a79d9fedee207d52c0bf2d45e87b0a72d64ca9a4a7658cae1856305c77b753e1": [
+    "marked",
+    "0.8.2"
+  ],
+  "a7d50b420705ce935070973722d00661db0d201a92f8f54daf6a228af8ee7b80": [
+    "node-forge",
+    "1.0.0"
+  ],
+  "a87c256868055e162b562dfc4a59dbb091304415d0e7574bd8df0ab9cec58209": [
+    "angular",
+    "1.4.14"
+  ],
+  "a97a6866654eb0aaad24a7170ffe1533c61af30b5040e3e99b29de16abcf27c1": [
+    "jspdf",
+    "2.1.1"
+  ],
+  "acd2d4ec127230c4eb2b2acb5d3551a78a0b3e33053f669721bca91836582e06": [
+    "jquery-validation",
+    "1.19.5"
+  ],
+  "ace885944f7725a75cfa23e432843d390b78d365d5f2bcf55b21142caf50e2ed": [
+    "dompurify",
+    "2.3.12"
+  ],
+  "b0671b6e0b768bbbc3b25d0569a5e6a3cb1d7b4d2933e4f44c0209140fcba4fa": [
+    "jszip",
+    "3.2.2"
+  ],
+  "b0c4cff37b67ea80a15dbbde593d4783f7b2b8e79b11f1a47d6848b51fe99fee": [
+    "bootstrap-select",
+    "1.13.5"
+  ],
+  "b0de97d368bf388281c82cea11e2d9b42acc55b83fa0a92e36b803ed5c109fc0": [
+    "validator",
+    "13.5.2"
+  ],
+  "b13598d6946f5e55846f175a9f12bd78c271a893f3092de7c94cc7fef3d41cfd": [
+    "dompurify",
+    "3.4.18"
+  ],
+  "b1a19318b50780db7e4abd2948230926e8e924b46f37a783dd8f8b6850145bf0": [
+    "showdown",
+    "1.8.7"
+  ],
+  "b1ba432180a74f7f5f0f2a9ed3b7b93a48ba6ea904b8a52f097b8ba70a217f17": [
+    "chart.js",
+    "2.0.2"
+  ],
+  "b22e6a205cbe182706651e7d828374345624ba0cd6895e6303571988149624f9": [
+    "tinymce",
+    "8.8.2"
+  ],
+  "b2cfa4f48ea0a363d7680ea907363f29e30afbe653ea1059f76eae01eb47bb02": [
+    "select2",
+    "4.0.5"
+  ],
+  "b2eaba936659e5567e92464dde20e3539695592d2239faff07507ccc1c0d434d": [
+    "bootstrap",
+    "3.3.7"
+  ],
+  "b36973500eea33db90115fe532e690e8c774346eb17cedb2452f0443c4373e53": [
+    "tinymce",
+    "8.0.2"
+  ],
+  "b37f66451a28a275728e30e3f6aa77c461d914c68a573cce42a2fb1cdb7dbc99": [
+    "tinymce",
+    "8.1.2"
+  ],
+  "b436dc79a080588f55bce33b5dff4345a248fd8dfa91d7a8a47768061e1e41cf": [
+    "bootstrap-select",
+    "1.6.3"
+  ],
+  "b5aee5f9646419e4a88a0de2f81a7f3736d853d1fedbeaed5954e3e17556cf95": [
+    "bootstrap-select",
+    "1.8.1"
+  ],
+  "b5e31cb3624eebd26d3d264709ebdda4aed9f4129f367a9709218e15211730b8": [
+    "lodash",
+    "4.11.2"
+  ],
+  "b63a13805cb3ce28ffb7e32e9f3f81370e3f543fe5dae46c3ff3be0edeaae4af": [
+    "jszip",
+    "3.5.0"
+  ],
+  "b68e528f9fe6e582405dd9627c44e9040c17cc02084f3551658ee1f0af3e4699": [
+    "ckeditor4",
+    "4.23.0"
+  ],
+  "ba6525bcd5635d05db32426c99fe21ce1fa98f49adcbbed88381383378c628c4": [
+    "jsrsasign",
+    "10.7.0"
+  ],
+  "ba951d6382fcb8be68520b2e09164c7877b8786205e3b261fc443876e08334ae": [
+    "react-dom",
+    "16.3.2"
+  ],
+  "baf568a7c83ba9c6aab937b321523e957149333ce250a62512497dd3e947288f": [
+    "axios",
+    "1.15.2"
+  ],
+  "bbad393211ce71ebe4a95c3c0c9daadd7ee4653553557a2de0f8f122e70b88c3": [
+    "crypto-js",
+    "3.2.1"
+  ],
+  "bc3590a5a9a1f138c533fa5cdf35757aff8253c909052cefe79a31fb24f05b88": [
+    "lodash",
+    "4.15.0"
+  ],
+  "bccb93f1711998be0831724e1057dbecaa61fbef6501bbef4599dd429a586b03": [
+    "sweetalert2",
+    "11.18.0"
+  ],
+  "bdb300a2252c9f501af5b580f18c80f96d7fbd78ff72a8ba10ba43110719d509": [
+    "vue",
+    "2.5.22"
+  ],
+  "bdf50c31dd50015f4799db0a64c6da4b517381313ef63acb5be6cfe9aec02f02": [
+    "lodash",
+    "4.14.2"
+  ],
+  "be17d8ebdf59d8ad8c3257ae9f71928b93c6ccb5b3b3a2008c3a08c9d32a7b6e": [
+    "prismjs",
+    "1.23.0"
+  ],
+  "be5fa09a33f2d1a3c1b790fb66f2c3fb98868df6ef89bebd4998ae97534479af": [
+    "marked",
+    "2.1.3"
+  ],
+  "bfb87ab7b5eb466bc7f651657c748166f49b7c346e7a48b6c147a72297f982ab": [
+    "handlebars",
+    "4.6.0"
+  ],
+  "c00d7921650aa9ea60a50d358237b84eb0f755e2099719fc9918fff13a82ccd3": [
+    "tinymce",
+    "8.4.0"
+  ],
+  "c12dae551a8773812f3c6b682e8e66ecf71c729bf7e83f295747c0773e76cabb": [
+    "underscore",
+    "1.13.7"
+  ],
+  "c45290f5e67c861f9f4eff2e64cd51e188692dc316c0f8edf0a1b2c2dc441776": [
+    "pdfjs-dist",
+    "3.8.162"
+  ],
+  "c533e0176f6dd497728b9a5a7bbedeb4ed28b330362f423fd31f10abf2d062c1": [
+    "dompurify",
+    "3.0.11"
+  ],
+  "c6826494432163d74fd27e78ad011a13d55e4670441cd49fc9f1e52a4afd28d9": [
+    "crypto-js",
+    "3.3.0"
+  ],
+  "c6b66cc678484bca7a7c83ff9cf444a1ea2106bb2b59f5f5b20b38ef92ac93c1": [
+    "moment",
+    "2.25.3"
+  ],
+  "c74b47eefb5187336de526d5065a419e5dcfbc2c647c193f0421d8406ce6e37d": [
+    "marked",
+    "1.0.0"
+  ],
+  "c7de0028116a938736094553521349c015bb6777ff2ea844b62955c9a2c3dd9d": [
+    "jquery",
+    "3.2.1"
+  ],
+  "c9df7c8b2f055e4f36a58d969b59e7f795052576522034ffdbb2d7f8e7af8323": [
+    "sweetalert2",
+    "11.15.10"
+  ],
+  "ca6d57cfee3a41248c7967ac760b85c2424afe4de9ba114c94230c62fb32d47c": [
+    "underscore",
+    "1.8.3"
+  ],
+  "cb701ab2344e0735d08f6fcf407e0f61eb1c317a7fb63713d055e4aaeab58a9b": [
+    "prismjs",
+    "1.28.0"
+  ],
+  "cc95016fd717e13cbcbdb21ad27205cbb7639cf8d927c9a849b8d1b9dd9da32e": [
+    "swagger-ui-dist",
+    "3.45.1"
+  ],
+  "cd8080b9aea46b35d3966af218c75b40a7bcbebd113de53347e100154fa711ca": [
+    "ckeditor4",
+    "4.19.1"
+  ],
+  "ce359160a3745e2c14de23a68e96b6d77313b02e04f3842065ee54ce804f0c9c": [
+    "bootstrap-select",
+    "1.12.4"
+  ],
+  "cf143e1f241db05be17611f4f23f68fe887fab8c6466114ffd34cc8d8bf83fb2": [
+    "jsrsasign",
+    "10.2.0"
+  ],
+  "cfa6750578ef7d63ae8d0986528c867d43fc1ca181a19c0ca274a5ae81d1e9bb": [
+    "node-forge",
+    "0.9.2"
+  ],
+  "cfdf5c7bb7e7edad821bca0a9e94a41fd5ef37fcdaadc53f852798f97ff865a1": [
+    "markdown-it",
+    "14.1.1"
+  ],
+  "d0455366ee24fca4bbcddace880c78a0477f6b950632cc24974b6a192585b102": [
+    "jspdf",
+    "4.2.0"
+  ],
+  "d06c7dcfea22b40690c59962b9201847fb6076314f0c33aba36778267f724476": [
+    "js-yaml",
+    "4.1.1"
+  ],
+  "d169bb49a59fbe21e3a8db11aee4f33c667bb17638e35ac67c6e758850f26f1f": [
+    "chart.js",
+    "2.5.0"
+  ],
+  "d1fd7ce4390cb48adf64c245499cfe210dfe896c796957a36de3e0b44fb3585a": [
+    "chart.js",
+    "2.1.6"
+  ],
+  "d4bcfdad76b7459aed8ce065c98271c8017e7a301c1df7a9783d044b31bd7747": [
+    "crypto-js",
+    "3.1.8"
+  ],
+  "d51ed6759d4ffc8d06ddb030da099efd8118a5c936b63a5adec62f18ae1db13d": [
+    "ckeditor4",
+    "4.20.2"
+  ],
+  "d5981ce17b27153118bafb0a8c9153ef127a3d845376d8595d7f3f31f9b36dd1": [
+    "knockout",
+    "2.2.1"
+  ],
+  "d5a2ae96f5052307faeb3d0f1c89dead996364b15c82a294be638d65f990a17d": [
+    "validator",
+    "13.7.0"
+  ],
+  "d6067c35ae3753c86e5eb202ab936f7ffd405d4d40b43949a406e9d973c021eb": [
+    "jszip",
+    "3.0.0"
+  ],
+  "d62f9c89984ad059d574ae6b64c9134628041695c09290643e2d53238638bdda": [
+    "underscore",
+    "1.11.0"
+  ],
+  "d68c1f48c060aaaa5ad4e44f4faa9dc0b1a6db9843d11f5891b799bdbb9fa3df": [
+    "jspdf",
+    "2.0.0"
+  ],
+  "d6a849c0082c48f5524a39505537b01d2e3d79aa006cecfae7576f79400d5412": [
+    "katex",
+    "0.12.0"
+  ],
+  "d76fbede9f762a57fd5d9bacd6f9b2375ca036d6d19ecdfe78c0431d85fe966b": [
+    "handlebars",
+    "4.4.5"
+  ],
+  "d8820337515ed4126839c6cdca399c58db52ed554872bb1b929318271ad9646e": [
+    "jsrsasign",
+    "11.1.0"
+  ],
+  "d8d8ade656302bc302099de42cf88911001fb96eea390aeef113f51739637107": [
+    "swagger-ui-dist",
+    "3.48.0"
+  ],
+  "d94481569d0c92a0d0a187411ef88a8ea76c7eff2e2d06079892dcc5fe91b890": [
+    "urijs",
+    "1.16.1"
+  ],
+  "d94f94c945d76e73c064b79d2f0b56cea417dfab15f1ea7b80f3c242a85f0fec": [
+    "knockout",
+    "3.1.0"
+  ],
+  "d9b8d19343dbdc815ffd78544ce9851dfec65269ef562f1d45aa0b0f34cf9ed4": [
+    "markdown-it",
+    "12.3.2"
+  ],
+  "da92b70ac281d29c05465f2b9b5d24841f12c0844d8292c89ba09d3b98511ba5": [
+    "marked",
+    "4.0.9"
+  ],
+  "db1e55e7e12cb5f76c29dcaa897a69c6823491ce583bff96d87cd4d81c448a93": [
+    "axios",
+    "1.18.1"
+  ],
+  "dbad86dfaeebda2e345ae8d08eddc9809037961d6135fd97857a590d6bd55f4e": [
+    "ckeditor4",
+    "4.17.2"
+  ],
+  "dbc49bdd5e68f577480e6feecec517d183c030666df9f6d3150dc6c3a4101839": [
+    "axios",
+    "1.13.6"
+  ],
+  "dc267149864240558c4c1d9019a755cf687fca982b233373e1c9288dc715fdd0": [
+    "jquery",
+    "1.12.4"
+  ],
+  "dcc7befec78bd40543cf356d7bd24e2a3221932c183df320f3695d6e479ea822": [
+    "validator",
+    "13.12.0"
+  ],
+  "ddb8b96e91fc132513ad09b4820762b0da1337bf0a5bdf5a45bf93885f1c08e5": [
+    "datatables.net",
+    "1.11.2"
+  ],
+  "de5220a36ff16ffb199458d4d0e22d7d8f4f0aece57b7fe9050fee712e6b7d61": [
+    "highcharts",
+    "12.1.2"
+  ],
+  "deb6137574d0acbfeeebf56f7911a58eccdbe3d7818feb06995fe496f1e96bf7": [
+    "js-yaml",
+    "4.3.1"
+  ],
+  "def50e062e8a3db47faf899e728d9eb172980cf9c847f63e2e2ad7e15e1666b4": [
+    "highcharts",
+    "12.5.0"
+  ],
+  "dfa9dac1fd34fbfe7a171f25533c16702b2d9b9979949ec38875606b88ce81a3": [
+    "urijs",
+    "1.19.10"
+  ],
+  "e22419e8154be2a34a950dbb4c4c448413751c53ef02f00c6c56af28aa2c4964": [
+    "moment",
+    "2.24.0"
+  ],
+  "e32a902ca1c5423f5beb5e61fc3a7bef4f43fe53dc2db718217bc06a68c812ae": [
+    "swagger-ui-dist",
+    "3.46.0"
+  ],
+  "e32b8e684b771f3f4db8af6a3d1d45992516b28d6281a7a5052b190cfc0f5bcf": [
+    "vue",
+    "2.6.14"
+  ],
+  "e32d7de2fff36eb7a3166ce27353673efdffeefefdc056e9759f060c7c24cd6b": [
+    "jszip",
+    "3.7.1"
+  ],
+  "e37d4067be83628d6927088dd66951401e53f542c6e9503689de2b183bef9d52": [
+    "lodash",
+    "4.17.23"
+  ],
+  "e3f7493ba8c6d58c975f0a37253082bd351558ccf99d972a26adc046a3d344df": [
+    "ua-parser-js",
+    "0.7.32"
+  ],
+  "e9e525a0e1da59c6e9f8913781b5fcb5612258f6db215e691c55e83b461920da": [
+    "angular",
+    "1.8.3"
+  ],
+  "eaa503ed7f57e269f964f17fbb655f24c9e86f7665285546f759dadc4c190ea3": [
+    "pdfjs-dist",
+    "3.9.179"
+  ],
+  "eafaf12e5f5dc407839a08f0eefa6280b386bc32f4ec82fd9af82bc45fbfd561": [
+    "chart.js",
+    "2.2.2"
+  ],
+  "ebfc9efbc8f157362c7b2ac3db7cf910e255396e93744251c4eaa7edb3cb135f": [
+    "jsrsasign",
+    "10.4.1"
+  ],
+  "ec573b2778b7e19285a903f70fa5c3e97807b7912b7469d3a896dcf1a8a86063": [
+    "bootstrap-select",
+    "1.9.4"
+  ],
+  "ecb652a2d58b0fdccc392968edec46bbd096e7aa6788a3bc35815aec9a64814a": [
+    "sweetalert2",
+    "11.17.2"
+  ],
+  "ecbc02f4dff48288b693ce5a7274ddce4267dadbaae44ebff0a506b59641cc40": [
+    "dompurify",
+    "2.4.9"
+  ],
+  "ecfe7b1ca540cd929037be02d0a3d1f26b5d6b7a873dd9b1bfcacea265741eef": [
+    "markdown-it",
+    "14.0.0"
+  ],
+  "ed584c52dc6687ddc7c18af2c8c18aaa04699b979d807c6eeae7a10445f2cbd0": [
+    "markdown-it",
+    "12.2.0"
+  ],
+  "f0bdf25fda8f9af5920c82070775864c7e1166eb31540d030e6b80a382e39ce1": [
+    "crypto-js",
+    "4.1.1"
+  ],
+  "f179b6f4ffccc2a23cccefec6d9338cb74c5fd08f2e4459b7f11124c7a56237d": [
+    "showdown",
+    "1.4.4"
+  ],
+  "f17aea347ce566c7d3bbf62f0b6b6e26eebbac703ab9d977cb58128d976d2c4e": [
+    "axios",
+    "1.12.2"
+  ],
+  "f1f5317af237c8e98513ccccf9078434cd41d86c85e1ce7f4f92ec6f6ddb06f2": [
+    "validator",
+    "13.6.0"
+  ],
+  "f1fea689e5051e5575f6e6ef22c6614e66e6b3d97892f31bd312b405107f754d": [
+    "vue",
+    "2.0.8"
+  ],
+  "f2a192e5c065c7319cadc5eead78b9b57c31f9f57e706378410661ca6c65a70c": [
+    "jspdf",
+    "4.1.0"
+  ],
+  "f2e2092250629eee14869c01bc1a2a22a0c09525251b4dfa879abcd8d28366d7": [
+    "tinymce",
+    "8.2.2"
+  ],
+  "f342897ea3a8fc1ca07093909ff0bbf63dd74ab4216e2e2ea99c6797faa088f0": [
+    "lodash",
+    "4.18.0"
+  ],
+  "f354d00fa6af53f09d98d5f8a1d54fe04f8908d7b9d827cbfd15321724576d83": [
+    "bootstrap",
+    "4.3.0"
+  ],
+  "f3650f8bea86df55b51cedea409a27cc10adcc4814dfbefd21a8e88cfd039544": [
+    "node-forge",
+    "0.8.5"
+  ],
+  "f579804008aea635724ca1b8aca2715086a9c292d30a8a99be44f0290c482765": [
+    "jsrsasign",
+    "10.9.0"
+  ],
+  "f5802e076567159349fa529fa5a43774a413f7f0b48f755495aefa8476e2545f": [
+    "moment",
+    "2.21.0"
+  ],
+  "f65b2a8e6b6b74ea8bec88115d14296db33e7be75deddb2f0e35e5063b2cb8e3": [
+    "jquery",
+    "2.2.4"
+  ],
+  "f77b3b7c82d8069709a5d7e7e560c8662b08355ca668e397e04ef196a1c229d9": [
+    "sweetalert2",
+    "11.20.0"
+  ],
+  "f86db6fa68936aa6895e6cbb064bbd9a6dd0ac02208e8e68bd1ead2a6af6773f": [
+    "chart.js",
+    "2.6.0"
+  ],
+  "f9a7364660f241c09f9d3ae8642ee39ac55481d1710cec0085ce8bebac67f118": [
+    "summernote",
+    "0.8.20"
+  ],
+  "fa587c2a0f3db1082b6425b3843aec1186f02a0aac82ee5dc74b53cca7846075": [
+    "angular",
+    "1.7.9"
+  ],
+  "fb474182a70e02920da730d0a8f81885129e0d28d99d86ed2cb1984fd96e65a4": [
+    "quill",
+    "1.0.6"
+  ],
+  "fbcd96e9a621a499ac690982a96f2508f9a8653f9a73962623801096c33df994": [
+    "node-forge",
+    "1.2.1"
+  ],
+  "ff6e94e8df73c7706594017d3f61b48e516ca3115609787c14b1cc46d8d6ba6e": [
+    "ua-parser-js",
+    "2.0.9"
+  ],
+  "ffc155f30d57d73b2f1f0aaba275a888a500732f101bacb596776d72b84573d3": [
+    "markdown-it",
+    "12.0.6"
+  ],
+  "ffee74f9c3bfccbc1a02c6251a6b57eefd77bc4bad5cb3c30802f2d1d1648567": [
+    "vue",
+    "2.3.4"
+  ]
+}

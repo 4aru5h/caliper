@@ -39,6 +39,17 @@ impl RateLimiter {
             sleep_until(target).await;
         }
     }
+
+    /// Holds every later request back for at least `pause`, as when the
+    /// site answers 429 Too Many Requests. Requests already waiting keep
+    /// their slots; new ones start after the pause.
+    pub async fn pause(&self, pause: Duration) {
+        let mut next = self.next_allowed.lock().await;
+        let resume = Instant::now() + pause;
+        if *next < resume {
+            *next = resume;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -53,5 +64,15 @@ mod tests {
         limiter.acquire().await;
         limiter.acquire().await;
         assert!(start.elapsed() >= Duration::from_millis(35));
+    }
+
+    #[tokio::test]
+    async fn a_pause_holds_back_later_requests() {
+        let limiter = RateLimiter::new(1000.0);
+        limiter.acquire().await;
+        let start = Instant::now();
+        limiter.pause(Duration::from_millis(60)).await;
+        limiter.acquire().await;
+        assert!(start.elapsed() >= Duration::from_millis(55));
     }
 }

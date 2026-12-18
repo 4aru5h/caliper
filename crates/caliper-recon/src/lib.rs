@@ -20,8 +20,10 @@ use caliper_core::RecordKind;
 use caliper_core::{DnsAnswer, DnsLookup, DomainName, Evidence, Finding, Location, ReconSnapshot};
 use chrono::Utc;
 use thiserror::Error;
+use tokio::sync::Semaphore;
 
 pub use certificates::CertificateLog;
+pub use lookalikes::registered;
 pub use resolver::{Resolve, SystemResolver};
 pub use web::WebClient;
 
@@ -49,6 +51,9 @@ const COMMON_SELECTORS: &[&str] = &[
 const MAX_SPF_LOOKUPS: usize = 20;
 
 const MAX_SUBDOMAINS: usize = 500;
+
+/// DNS questions in flight at once.
+pub const MAX_DNS_IN_FLIGHT: usize = 16;
 
 #[derive(Debug, Error)]
 pub enum ReconError {
@@ -126,15 +131,20 @@ pub async fn recon_with(
     reach: Reach<'_>,
 ) -> Result<(ReconSnapshot, Vec<Finding>), ReconError> {
     let started_at = Utc::now();
+    let limit = Semaphore::new(MAX_DNS_IN_FLIGHT);
     let mut questions = Questions {
         resolver,
+        limit: &limit,
         lookups: Vec::new(),
+        since: 0,
     };
     let name = domain.as_str();
 
-    for kind in [RecordKind::Txt, RecordKind::Ns, RecordKind::Mx] {
-        questions.ask(name, kind).await;
-    }
+    // Whether the domain exists at all: three questions at once.
+    let apex = [RecordKind::Txt, RecordKind::Ns, RecordKind::Mx];
+    questions
+        .ask_many(apex.iter().map(|kind| (name.to_owned(), *kind)).collect())
+        .await;
     let answers = || questions.lookups.iter().map(|lookup| &lookup.answer);
     // Stop before waiting for many more questions that won't be answered.
     if answers().all(|answer| *answer == DnsAnswer::Failed) {
@@ -144,41 +154,87 @@ pub async fn recon_with(
         return Err(ReconError::NoSuchDomain(domain.clone()));
     }
 
-    for parent in with_parents(name) {
-        let dmarc = format!("_dmarc.{parent}");
-        if let DnsAnswer::Records(records) = questions.ask(&dmarc, RecordKind::Txt).await
-            && records.iter().any(|record| email::is_dmarc(record))
-        {
-            break;
-        }
-    }
-    for parent in with_parents(name) {
-        if let DnsAnswer::Records(_) = questions.ask(parent, RecordKind::Caa).await {
-            break;
-        }
-    }
-    questions.ask(name, RecordKind::Ds).await;
-    questions.follow_spf(name).await;
-    let mta_sts = questions
-        .ask(&format!("_mta-sts.{name}"), RecordKind::Txt)
-        .await;
-    questions
-        .ask(&format!("_smtp._tls.{name}"), RecordKind::Txt)
-        .await;
-    questions
-        .ask(&email::bimi_name(name), RecordKind::Txt)
-        .await;
-
-    let mut dkim_selectors = Vec::new();
+    // Everything else about the domain, side by side, and the certificate
+    // lists meanwhile. Walks that stop at the first answer (DMARC and CAA up
+    // the parents, SPF's includes) stay in order within themselves. Each
+    // part's answers are added in the order a one-at-a-time check asks them,
+    // so `lookups` doesn't depend on which answer came first.
+    let mut dkim_wanted: Vec<String> = Vec::new();
     let common = COMMON_SELECTORS
         .iter()
         .map(|selector| (*selector).to_owned());
     for selector in selectors.iter().cloned().chain(common) {
-        if dkim_selectors.contains(&selector) {
-            continue;
+        if !dkim_wanted.contains(&selector) {
+            dkim_wanted.push(selector);
         }
+    }
+    let mut flat = vec![
+        (format!("_mta-sts.{name}"), RecordKind::Txt),
+        (format!("_smtp._tls.{name}"), RecordKind::Txt),
+        (email::bimi_name(name), RecordKind::Txt),
+    ];
+    flat.extend(
+        dkim_wanted
+            .iter()
+            .map(|selector| (email::dkim_name(selector, name), RecordKind::Txt)),
+    );
+    let mut dmarc = questions.fork();
+    let mut caa = questions.fork();
+    let mut ds = questions.fork();
+    let mut spf = questions.fork();
+    let mut rest = questions.fork();
+    let dns = futures_util::future::join5(
+        async move {
+            for parent in with_parents(name) {
+                let record = format!("_dmarc.{parent}");
+                if let DnsAnswer::Records(records) = dmarc.ask(&record, RecordKind::Txt).await
+                    && records.iter().any(|record| email::is_dmarc(record))
+                {
+                    break;
+                }
+            }
+            dmarc.added()
+        },
+        async move {
+            for parent in with_parents(name) {
+                if let DnsAnswer::Records(_) = caa.ask(parent, RecordKind::Caa).await {
+                    break;
+                }
+            }
+            caa.added()
+        },
+        async move {
+            ds.ask(name, RecordKind::Ds).await;
+            ds.added()
+        },
+        async move {
+            spf.follow_spf(name).await;
+            spf.added()
+        },
+        async move {
+            rest.ask_many(flat).await;
+            rest.added()
+        },
+    );
+    let certificates = async {
+        match (reach.known_subdomains, reach.certificates) {
+            (Some(known), _) => Ok((known.to_vec(), None, None)),
+            (None, None) => Ok((Vec::new(), None, None)),
+            (None, Some(log)) => log.subdomains(domain).await,
+        }
+    };
+    let ((dmarc, caa, ds, spf, flat), listed) = futures_util::future::join(dns, certificates).await;
+    for part in [dmarc, caa, ds, spf, flat] {
+        questions.absorb(part);
+    }
+    let mta_sts = questions
+        .known(&format!("_mta-sts.{name}"), RecordKind::Txt)
+        .unwrap_or(DnsAnswer::Failed);
+
+    let mut dkim_selectors = Vec::new();
+    for selector in dkim_wanted {
         let key = email::dkim_name(&selector, name);
-        if let DnsAnswer::Records(records) = questions.ask(&key, RecordKind::Txt).await
+        if let Some(DnsAnswer::Records(records)) = questions.known(&key, RecordKind::Txt)
             && records
                 .iter()
                 .any(|record| email::dkim_key(record).is_some())
@@ -188,19 +244,15 @@ pub async fn recon_with(
     }
 
     let mut coverage_warnings = Vec::new();
-    let mut subdomains = match (reach.known_subdomains, reach.certificates) {
-        (Some(known), _) => known.to_vec(),
-        (None, None) => Vec::new(),
-        (None, Some(log)) => match log.subdomains(domain).await {
-            Ok((names, note)) => {
-                coverage_warnings.extend(note);
-                names
-            }
-            Err(warning) => {
-                coverage_warnings.push(warning);
-                Vec::new()
-            }
-        },
+    let (mut subdomains, cert_summary) = match listed {
+        Ok((names, summary, note)) => {
+            coverage_warnings.extend(note);
+            (names, summary)
+        }
+        Err(warning) => {
+            coverage_warnings.push(warning);
+            (Vec::new(), None)
+        }
     };
     if subdomains.len() > MAX_SUBDOMAINS {
         coverage_warnings.push(format!(
@@ -222,7 +274,46 @@ pub async fn recon_with(
             takeover::MAX_SUBDOMAINS
         ));
     }
-    questions.ask_many(aliased).await;
+    // Lookalike names are asked meanwhile, as nothing depends on them.
+    let lookalikes_wanted: Vec<(String, RecordKind)> = if reach.lookalikes {
+        let candidates = lookalikes::candidates(domain);
+        let mut asked: Vec<(String, RecordKind)> = lookalikes::endings(&candidates)
+            .iter()
+            .map(|ending| (lookalikes::wildcard_probe(ending), RecordKind::A))
+            .collect();
+        for candidate in &candidates {
+            asked.push((candidate.clone(), RecordKind::A));
+            asked.push((candidate.clone(), RecordKind::Mx));
+        }
+        asked
+    } else {
+        Vec::new()
+    };
+    let mut lookalike_questions = questions.fork();
+    let lookalike_answers = async move {
+        lookalike_questions.ask_many(lookalikes_wanted).await;
+        lookalike_questions.added()
+    };
+    let mut alias_questions = questions.fork();
+    let alias_answers = async {
+        alias_questions.ask_many(aliased).await;
+        let mut gone = Vec::new();
+        for subdomain in subdomains.iter().take(takeover::MAX_SUBDOMAINS) {
+            if let Some(DnsAnswer::Records(records)) =
+                alias_questions.known(subdomain, RecordKind::Cname)
+                && let Some(target) = takeover::alias_target(&records)
+                && let Some(service) = takeover::service_of(&target)
+                && matches!(service.sign, takeover::Sign::NoSuchName)
+            {
+                gone.push((target, RecordKind::A));
+            }
+        }
+        alias_questions.ask_many(gone).await;
+        alias_questions.added()
+    };
+    let (aliases, lookalike_answers) =
+        futures_util::future::join(alias_answers, lookalike_answers).await;
+    questions.absorb(aliases);
     let mut hosted: Vec<(String, String, &'static takeover::Service)> = Vec::new();
     for subdomain in subdomains.iter().take(takeover::MAX_SUBDOMAINS) {
         let Some(DnsAnswer::Records(records)) = questions.known(subdomain, RecordKind::Cname)
@@ -236,12 +327,6 @@ pub async fn recon_with(
             hosted.push((subdomain.clone(), target, service));
         }
     }
-    let gone_targets: Vec<(String, RecordKind)> = hosted
-        .iter()
-        .filter(|(.., service)| matches!(service.sign, takeover::Sign::NoSuchName))
-        .map(|(_, target, _)| (target.clone(), RecordKind::A))
-        .collect();
-    questions.ask_many(gone_targets).await;
 
     let mut web = Vec::new();
     if let Some(client) = reach.web {
@@ -300,18 +385,7 @@ pub async fn recon_with(
         ));
     }
 
-    if reach.lookalikes {
-        let candidates = lookalikes::candidates(domain);
-        let mut asked: Vec<(String, RecordKind)> = lookalikes::endings(&candidates)
-            .iter()
-            .map(|ending| (lookalikes::wildcard_probe(ending), RecordKind::A))
-            .collect();
-        for candidate in &candidates {
-            asked.push((candidate.clone(), RecordKind::A));
-            asked.push((candidate.clone(), RecordKind::Mx));
-        }
-        questions.ask_many(asked).await;
-    }
+    questions.absorb(lookalike_answers);
 
     let unanswered = questions
         .lookups
@@ -346,6 +420,7 @@ pub async fn recon_with(
         lookups: questions.lookups,
         dkim_selectors,
         subdomains,
+        certificates: cert_summary,
         inconclusive: Vec::new(),
         coverage_warnings,
         web,
@@ -469,12 +544,49 @@ fn with_parents(name: &str) -> impl Iterator<Item = &str> {
     parents.take_while(|name| name.contains('.')).take(8)
 }
 
+/// The questions asked so far, with their answers in the order asked.
+/// Every lookup waits for one of [`MAX_DNS_IN_FLIGHT`] places, however many
+/// parts ask at once.
 struct Questions<'a, R> {
     resolver: &'a R,
+    limit: &'a Semaphore,
     lookups: Vec<DnsLookup>,
+    /// Lookups before this one were known when this copy was made.
+    since: usize,
 }
 
-impl<R: Resolve> Questions<'_, R> {
+impl<'a, R: Resolve> Questions<'a, R> {
+    /// Asks the resolver, once a place is free.
+    async fn lookup(&self, name: &str, kind: RecordKind) -> DnsAnswer {
+        let _place = self.limit.acquire().await.ok();
+        self.resolver.lookup(name, kind).await
+    }
+
+    /// A copy of what is known so far, for a part of the check that runs
+    /// side by side with others. See [`Self::added`].
+    fn fork(&self) -> Questions<'a, R> {
+        Questions {
+            resolver: self.resolver,
+            limit: self.limit,
+            lookups: self.lookups.clone(),
+            since: self.lookups.len(),
+        }
+    }
+
+    /// The lookups this copy added, in its own order.
+    fn added(mut self) -> Vec<DnsLookup> {
+        self.lookups.split_off(self.since)
+    }
+
+    /// Adds a part's lookups, skipping any another part already asked.
+    fn absorb(&mut self, lookups: Vec<DnsLookup>) {
+        for lookup in lookups {
+            if self.known(&lookup.name, lookup.kind).is_none() {
+                self.lookups.push(lookup);
+            }
+        }
+    }
+
     /// Looks a name up, unless that was done before.
     async fn ask(&mut self, name: &str, kind: RecordKind) -> DnsAnswer {
         let known = self
@@ -484,7 +596,7 @@ impl<R: Resolve> Questions<'_, R> {
         if let Some(known) = known {
             return known.answer.clone();
         }
-        let answer = self.resolver.lookup(name, kind).await;
+        let answer = self.lookup(name, kind).await;
         self.lookups.push(DnsLookup {
             name: name.to_owned(),
             kind,
@@ -493,25 +605,19 @@ impl<R: Resolve> Questions<'_, R> {
         answer
     }
 
-    /// Looks names up ten at a time, skipping those asked before.
+    /// Looks names up side by side, skipping those asked before. The
+    /// answers are kept in the order asked for.
     async fn ask_many(&mut self, wanted: Vec<(String, RecordKind)>) {
-        let mut wanted: Vec<(String, RecordKind)> = wanted
-            .into_iter()
-            .filter(|(name, kind)| self.known(name, *kind).is_none())
-            .collect();
-        wanted.dedup();
-        for batch in wanted.chunks(10) {
-            let lookups = batch
-                .iter()
-                .map(|(name, kind)| self.resolver.lookup(name, *kind));
-            let answers = futures_util::future::join_all(lookups).await;
-            for ((name, kind), answer) in batch.iter().zip(answers) {
-                self.lookups.push(DnsLookup {
-                    name: name.clone(),
-                    kind: *kind,
-                    answer,
-                });
+        let mut unique: Vec<(String, RecordKind)> = Vec::new();
+        for (name, kind) in wanted {
+            if self.known(&name, kind).is_none() && !unique.contains(&(name.clone(), kind)) {
+                unique.push((name, kind));
             }
+        }
+        let lookups = unique.iter().map(|(name, kind)| self.lookup(name, *kind));
+        let answers = futures_util::future::join_all(lookups).await;
+        for ((name, kind), answer) in unique.into_iter().zip(answers) {
+            self.lookups.push(DnsLookup { name, kind, answer });
         }
     }
 

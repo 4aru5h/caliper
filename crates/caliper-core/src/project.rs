@@ -682,6 +682,7 @@ fn merge(reported: Vec<Finding>, asset: &str, at: DateTime<Utc>) -> Vec<Finding>
         finding.asset = Some(asset.to_owned());
         finding.presence = Presence::Found;
         finding.since = at;
+        finding.first_seen = Some(at);
         finding.remediation.clear();
         match merged.iter_mut().find(|other| other.id == finding.id) {
             Some(other) => other.evidence.extend(finding.evidence),
@@ -700,6 +701,8 @@ fn refresh(old: &mut Finding, new: Finding) {
     // Whether CISA lists it as exploited is a fact about the world, not
     // wording, so it is updated even when the auditor edited the finding.
     let known_exploited = new.known_exploited.clone();
+    // The first report stays the first, even after the issue came back.
+    let first_seen = old.first_seen.or(new.first_seen);
     // One that was merely not checked had never gone away.
     let since = if old.presence == Presence::Gone {
         new.since
@@ -716,4 +719,5 @@ fn refresh(old: &mut Finding, new: Finding) {
     old.since = since;
     old.evidence = evidence;
     old.known_exploited = known_exploited;
+    old.first_seen = first_seen;
 }

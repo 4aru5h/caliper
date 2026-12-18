@@ -45,6 +45,10 @@ pub struct ScanSnapshot {
     /// other companies' servers, so only the cloud checks read them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cloud: Vec<CrawledPage>,
+    /// Whether in-scope requests carried a session the client gave for the
+    /// scan. Only this fact is kept, never the session itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub authenticated: bool,
 }
 
 /// Addresses that a crawl found in the site's code but didn't crawl.
@@ -61,6 +65,21 @@ pub struct Discovered {
     /// Pages that were opened in a browser, so that what their scripts add
     /// was seen too.
     pub rendered: Vec<Url>,
+    /// Other sites that pages load scripts or styles from, whose domain DNS
+    /// says doesn't exist, so anyone could register it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unregistered_hosts: Vec<String>,
+    /// Those other sites whose domain DNS gave a clear answer about, either
+    /// way. Only for these can a recheck say whether they are still gone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dns_checked_hosts: Vec<String>,
+    /// Whether the site answered one `OPTIONS` request for its first page.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub methods_probed: bool,
+    /// The methods that answer advertised, in capitals, such as `GET`. Only
+    /// listed: no other method is ever sent.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub allowed_methods: Vec<String>,
 }
 
 impl Discovered {
@@ -69,6 +88,10 @@ impl Discovered {
             && self.graphql.is_empty()
             && self.cloud.is_empty()
             && self.rendered.is_empty()
+            && self.unregistered_hosts.is_empty()
+            && self.dns_checked_hosts.is_empty()
+            && !self.methods_probed
+            && self.allowed_methods.is_empty()
     }
 }
 
@@ -142,11 +165,47 @@ impl ScanSnapshot {
         {
             return false;
         }
+        // So is the answer to the `OPTIONS` request.
+        if matches!(&finding.source, Source::Automated { check_id } if check_id == "headers.http-methods")
+            && !self.discovered.methods_probed
+        {
+            return false;
+        }
+        // An exposed file is a problem because any visitor can download it.
+        // A refusal (401 or 403) at its address, in a scan that other pages
+        // answered, says no visitor can now, as when an edge rule blocks it.
+        // A scanner blocked everywhere still proves nothing.
+        let exposure = matches!(&finding.source, Source::Automated { check_id } if check_id == "exposure.files");
+        let refused = |url: &Url| {
+            exposure
+                && self.retrieved_content()
+                && self
+                    .pages
+                    .iter()
+                    .any(|page| page.url == *url && matches!(page.status, 401 | 403))
+        };
+        // Whether a script's domain exists is asked of DNS, not the script.
+        let dns = matches!(&finding.source, Source::Automated { check_id } if check_id == "subresources.unregistered-host");
+        // Without the session the earlier scan carried, pages answer as the
+        // logged-out site does, often by redirecting to the login form,
+        // which says nothing about what they held.
+        if !dns && !self.authenticated && earlier.is_some_and(|earlier| earlier.authenticated) {
+            return false;
+        }
+        let asked_dns = |url: &Url| {
+            dns && url.host_str().is_some_and(|host| {
+                let host = host.trim_end_matches('.').to_ascii_lowercase();
+                self.discovered.dns_checked_hosts.contains(&host)
+            })
+        };
         finding.seen_only_where(|location| {
             let Location::Web(url) = location else {
                 return false;
             };
-            self.answered(url) || earlier.is_some_and(|earlier| self.stopped_loading(url, earlier))
+            self.answered(url)
+                || asked_dns(url)
+                || refused(url)
+                || earlier.is_some_and(|earlier| self.stopped_loading(url, earlier))
         })
     }
 
@@ -253,6 +312,12 @@ pub struct TlsInfo {
     /// The certificates the server sent, its own first.
     #[serde(default)]
     pub chain: Vec<Certificate>,
+    /// Old versions the server still accepts when asked, such as `TLSv1.0`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub legacy_protocols: Vec<String>,
+    /// Weak cipher suites the server chose when only those were offered.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub weak_ciphers: Vec<String>,
 }
 
 /// Project files get shared, so session cookies must not end up in them.

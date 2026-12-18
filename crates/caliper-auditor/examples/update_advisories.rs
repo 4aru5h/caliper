@@ -112,6 +112,16 @@ fn between(events: &[Value]) -> Vec<Range> {
 fn parse(version: &Value) -> Version {
     match version.as_str() {
         Some("0") => Version::new(0, 0, 0),
+        // `13.0` means `13.0.0`; reading it so hides nothing.
+        Some(text) if !text.contains('-') && text.split('.').count() < 3 => {
+            let mut parts = text.split('.').map(|part| part.parse::<u64>().ok());
+            let major = parts.next().flatten();
+            let minor = parts.next().unwrap_or(Some(0));
+            match (major, minor) {
+                (Some(major), Some(minor)) => Version::new(major, minor, 0),
+                _ => panic!("can't read the version {version}"),
+            }
+        }
         text => text
             .and_then(|text| Version::parse(text).ok())
             .unwrap_or_else(|| panic!("can't read the version {version}")),

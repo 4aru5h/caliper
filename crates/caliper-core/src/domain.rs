@@ -104,6 +104,26 @@ pub struct DnsLookup {
     pub answer: DnsAnswer,
 }
 
+/// Summary of public certificate-transparency records observed for a domain.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CertificateSummary {
+    /// Distinct certificate authorities observed issuing certificates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issuers: Vec<String>,
+    /// Wildcard names seen in issued certificates (such as `*.example.com`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wildcards: Vec<String>,
+    /// Certificates observed with an issuance date within the last 90 days.
+    #[serde(default)]
+    pub recent_90d: usize,
+}
+
+impl CertificateSummary {
+    pub fn is_empty(&self) -> bool {
+        self.issuers.is_empty() && self.wildcards.is_empty() && self.recent_90d == 0
+    }
+}
+
 /// Everything learned about a domain from public sources.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReconSnapshot {
@@ -116,6 +136,10 @@ pub struct ReconSnapshot {
     /// Names seen in public certificates. They were not contacted, and adding
     /// one to the scope is up to the user.
     pub subdomains: Vec<String>,
+    /// Certificate authorities, wildcards and recent issuance count seen in
+    /// public certificate logs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub certificates: Option<CertificateSummary>,
     /// Checks that couldn't reach a conclusion this time.
     #[serde(default)]
     pub inconclusive: Vec<String>,

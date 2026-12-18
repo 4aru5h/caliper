@@ -138,6 +138,11 @@ const RULES: &[Rule] = &[
                     "exposure.files#aws-credentials",
                     "exposure.files#sftp-config",
                     "exposure.files#git",
+                    "exposure.files#config-backup",
+                    "exposure.files#docker-compose",
+                    "exposure.files#npmrc",
+                    "exposure.files#ssh-private-key",
+                    "exposure.files#shell-history",
                     "scripts.hardcoded-secret*",
                     "cloud.supabase-service-role*",
                 ],
@@ -150,16 +155,181 @@ const RULES: &[Rule] = &[
                     "api.openapi-exposed*",
                     "api.graphql-introspection*",
                     "network.database*",
+                    "network.open-database*",
                     "exposure.files#backup",
+                    "exposure.files#database-admin",
                 ],
                 informational: true,
             },
         ],
         same_asset: false,
     },
+    Rule {
+        key: "unpatched-and-mapped",
+        name: "Unpatched software, with a map of the site",
+        impact: "The site runs software with published security holes or no more security updates, and its error pages or diagnostics show how it is built. Automated tools look for exactly this pairing: the version tells them which attack to use, and the details tell them where.",
+        steps: &[
+            Step {
+                kinds: &[
+                    "stack.vulnerable*",
+                    "stack.end-of-life*",
+                    "libraries.vulnerable*",
+                ],
+                informational: false,
+            },
+            Step {
+                kinds: &[
+                    "exposure.debug-errors*",
+                    "exposure.files#phpinfo",
+                    "exposure.files#app-log",
+                    "exposure.files#debug-log",
+                    "scripts.exposed-source-map",
+                ],
+                informational: false,
+            },
+        ],
+        same_asset: true,
+    },
+    Rule {
+        key: "script-injection",
+        name: "Injected scripts would run unchecked",
+        impact: "The site loads a script library with a published security hole, or code from a domain anyone can register, and nothing limits which scripts a page may run. An attacker's script would run in visitors' browsers with full access to what they see and type, including logins and card details.",
+        steps: &[
+            Step {
+                kinds: &["libraries.vulnerable*", "subresources.unregistered-host*"],
+                informational: false,
+            },
+            Step {
+                kinds: &["headers.csp*"],
+                informational: false,
+            },
+        ],
+        same_asset: true,
+    },
+    Rule {
+        key: "office-login-relay",
+        name: "Office logins can be relayed",
+        impact: "Computers in the office accept file sharing without signed messages, and passwords cross the network unprotected or remote logins are open. An attacker who gets onto the network, for example through one infected laptop, can capture or relay staff logins and move from computer to computer.",
+        steps: &[
+            Step {
+                kinds: &["network.smb-signing*"],
+                informational: false,
+            },
+            Step {
+                kinds: &[
+                    "network.cleartext-login*",
+                    "network.plain-login*",
+                    "network.remote-access*",
+                ],
+                informational: true,
+            },
+        ],
+        same_asset: true,
+    },
+    Rule {
+        key: "subdomain-session-theft",
+        name: "Subdomain takeover can steal main-site logins",
+        impact: "A subdomain can be claimed by an attacker, and the main site's session cookie is shared across every subdomain. Hosting a page on the claimed subdomain lets an attacker read or hijack logged-in sessions on the main site.",
+        steps: &[
+            Step {
+                kinds: &["dns.takeover*"],
+                informational: false,
+            },
+            Step {
+                kinds: &["cookies.flags#broad-domain"],
+                informational: false,
+            },
+        ],
+        same_asset: false,
+    },
+    Rule {
+        key: "cross-origin-account-takeover",
+        name: "Other websites can read private API data",
+        impact: "The site lets any origin send credentialed requests and exposes its API schema. A malicious page visited by a logged-in user can silently call the site's API in the background and copy their private account data.",
+        steps: &[
+            Step {
+                kinds: &["cors.*"],
+                informational: false,
+            },
+            Step {
+                kinds: &["api.openapi-exposed*", "api.graphql-introspection*"],
+                informational: true,
+            },
+        ],
+        same_asset: true,
+    },
+    Rule {
+        key: "session-hijack-xss",
+        name: "Script flaw can steal visitor sessions",
+        impact: "The site loads a script library with a known security hole, lacks a strong script policy, and leaves session cookies exposed to scripts. One injected script can read visitors' session cookies and take over their accounts.",
+        steps: &[
+            Step {
+                kinds: &["libraries.vulnerable*"],
+                informational: false,
+            },
+            Step {
+                kinds: &["headers.csp*"],
+                informational: false,
+            },
+            Step {
+                kinds: &["cookies.flags*"],
+                informational: false,
+            },
+        ],
+        same_asset: true,
+    },
+    Rule {
+        key: "ssr-data-leak",
+        name: "Page data and source maps expose backend internals",
+        impact: "Server-rendered page state or exposed source maps leak internal addresses, tokens or secrets alongside exposed API details, giving an attacker a direct map into the application's backend.",
+        steps: &[
+            Step {
+                kinds: &["scripts.hydration-leak*", "scripts.exposed-source-map*"],
+                informational: false,
+            },
+            Step {
+                kinds: &[
+                    "scripts.hardcoded-secret*",
+                    "scripts.jwt*",
+                    "api.openapi-exposed*",
+                    "api.graphql-introspection*",
+                ],
+                informational: true,
+            },
+        ],
+        same_asset: true,
+    },
+    Rule {
+        key: "payment-transport-risk",
+        name: "Logins or forms run over weak encryption",
+        impact: "The site accepts unencrypted HTTP or outdated TLS protocols while handling login or form submissions. Someone on the same network can intercept or tamper with credentials and customer details in transit.",
+        steps: &[
+            Step {
+                kinds: &[
+                    "transport.cleartext-http*",
+                    "tls.posture#legacy-protocol",
+                    "tls.posture#weak-cipher",
+                ],
+                informational: false,
+            },
+            Step {
+                kinds: &["forms.hygiene*", "cookies.flags*"],
+                informational: false,
+            },
+        ],
+        same_asset: true,
+    },
 ];
 
-fn matches(pattern: &str, kind: &str) -> bool {
+/// Every kind a rule names.
+pub(crate) fn named_kinds() -> impl Iterator<Item = &'static str> {
+    RULES
+        .iter()
+        .flat_map(|rule| rule.steps)
+        .flat_map(|step| step.kinds.iter().copied())
+}
+
+pub(crate) fn matches(pattern: &str, kind: &str) -> bool {
     match pattern.strip_suffix('*') {
         Some(prefix) => kind.starts_with(prefix),
         None => kind == pattern,
@@ -253,6 +423,32 @@ mod tests {
     const MEDIUM: Option<&str> = Some("CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N");
 
     #[test]
+    fn new_rules_combine_software_debug_pages_and_office_logins() {
+        let site = "https://shop.example";
+        let office = "net:192.168.1.0/24";
+        let findings = vec![
+            finding("stack.end-of-life#php", MEDIUM, site),
+            finding("exposure.debug-errors#laravel", MEDIUM, site),
+            finding("libraries.vulnerable#jquery", MEDIUM, site),
+            finding("headers.csp#missing", MEDIUM, site),
+            finding("network.smb-signing", HIGH, office),
+            finding("network.remote-access#rdp", None, office),
+            finding("exposure.files#docker-compose", HIGH, site),
+            finding("exposure.files#database-admin", MEDIUM, site),
+        ];
+        let keys: Vec<String> = correlate(&findings).into_iter().map(|c| c.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "credential-exposure".to_owned(),
+                format!("unpatched-and-mapped@{site}"),
+                format!("script-injection@{site}"),
+                format!("office-login-relay@{office}"),
+            ]
+        );
+    }
+
+    #[test]
     fn spoofable_email_and_public_addresses_make_invoice_fraud() {
         let findings = vec![
             finding("email.dmarc#missing", MEDIUM, "dns:shop.example"),
@@ -336,5 +532,33 @@ mod tests {
             finding("api.openapi-exposed", None, "https://a.example"),
         ];
         assert_eq!(correlate(&findings)[0].key, "credential-exposure");
+    }
+
+    #[test]
+    fn wave3_attack_chains_correlate_expected_findings() {
+        let site = "https://app.example";
+        let dom = "dns:example";
+        let findings = vec![
+            finding("dns.takeover#staging", HIGH, dom),
+            finding("cookies.flags#broad-domain", MEDIUM, site),
+            finding("cors.arbitrary-origin", HIGH, site),
+            finding("api.openapi-exposed", None, site),
+            finding("libraries.vulnerable#jquery", MEDIUM, site),
+            finding("headers.csp#missing", MEDIUM, site),
+            finding("scripts.hydration-leak#internal-address", MEDIUM, site),
+            finding("scripts.jwt#no-expiry", MEDIUM, site),
+            finding("tls.posture#legacy-protocol", MEDIUM, site),
+            finding("forms.hygiene#csrf-missing", MEDIUM, site),
+        ];
+        let keys: Vec<String> = correlate(&findings).into_iter().map(|c| c.key).collect();
+        for expected in [
+            "subdomain-session-theft".to_owned(),
+            format!("cross-origin-account-takeover@{site}"),
+            format!("session-hijack-xss@{site}"),
+            format!("ssr-data-leak@{site}"),
+            format!("payment-transport-risk@{site}"),
+        ] {
+            assert!(keys.contains(&expected), "missing {expected} in {keys:?}");
+        }
     }
 }

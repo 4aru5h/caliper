@@ -43,6 +43,7 @@ fn recon(day: i64, answer: DnsAnswer) -> AssetScan {
             ],
             dkim_selectors: vec![],
             subdomains: vec![],
+            certificates: None,
             inconclusive: vec![],
             coverage_warnings: vec![],
             web: vec![],
@@ -187,6 +188,7 @@ fn site(pages: &[(&str, u16)], day: i64) -> AssetScan {
         software: Vec::new(),
         discovered: Default::default(),
         cloud: Vec::new(),
+        authenticated: false,
     };
     AssetScan::Website(target, scan)
 }

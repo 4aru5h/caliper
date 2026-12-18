@@ -57,6 +57,7 @@ fn scan(status: u16) -> ScanSnapshot {
         software: Vec::new(),
         discovered: Default::default(),
         cloud: Vec::new(),
+        authenticated: false,
     }
 }
 
@@ -86,7 +87,11 @@ fn text_from_the_scanned_site_is_escaped() {
     project.name = HOSTILE.into();
     project.report.prepared_by = HOSTILE.into();
     project.report.summary = HOSTILE.into();
-    project.report.logo = Some("data:image/svg+xml;base64,PHN2Zz4=".into());
+    // An SVG that carries a script is never shown.
+    project.report.logo = Some(
+        "data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9eD48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+PC9zdmc+"
+            .into(),
+    );
 
     let month = Month::of(Utc::now().date_naive());
     let notes = MonthlyNotes {
@@ -100,6 +105,7 @@ fn text_from_the_scanned_site_is_escaped() {
         html(&project),
         simple(&project),
         render_owner(&project, month, Utc::now()),
+        caliper_reporter::render_proof(&project, Utc::now()),
     ] {
         assert!(!html.contains("<script"));
         assert!(!html.contains("<img"));
@@ -182,6 +188,30 @@ fn repeated_evidence_is_grouped_and_long_lists_are_counted() {
 }
 
 #[test]
+fn simple_report_stays_executive_while_technical_keeps_all_evidence() {
+    let mut f = finding("forms.hygiene#missing-csrf-token", Some(LOW));
+    f.evidence = (0..12)
+        .map(|n| {
+            let url: url::Url = format!("https://example.com/page-{n}").parse().unwrap();
+            Evidence::automated(
+                url,
+                format!("POST form targeting /page-{n} has no CSRF token"),
+            )
+        })
+        .collect();
+    let proj = project(vec![f]);
+    let s = simple(&proj);
+    let t = html(&proj);
+    assert!(s.contains("<div class=\"watermark\" aria-hidden=\"true\">CONFIDENTIAL</div>"));
+    assert!(s.contains("Identified risks"));
+    assert!(s.contains("CVSS v3.1 severity legend"));
+    assert!(s.contains("12 locations"));
+    assert!(!s.contains("POST form targeting /page-0"));
+    assert!(t.contains("POST form targeting /page-0"));
+    assert!(t.contains("POST form targeting /page-11"));
+}
+
+#[test]
 fn sarif_marks_levels_and_suppressions() {
     let mut dismissed = finding("dismissed", Some(LOW));
     dismissed.status = Status::Dismissed;
@@ -236,12 +266,95 @@ fn sarif_results_always_have_a_location_and_valid_help_links() {
 }
 
 #[test]
-fn only_png_and_jpeg_logos_have_a_size() {
+fn only_png_jpeg_and_clean_svg_logos_have_a_size() {
     assert_eq!(logo_size("data:image/png;base64,AAAA"), Some(3));
     assert_eq!(logo_size("data:image/jpeg;base64,AAAA"), Some(3));
-    assert_eq!(logo_size("data:image/svg+xml;base64,AAAA"), None);
+    assert_eq!(
+        logo_size("data:image/svg+xml;base64,AAAA"),
+        None,
+        "not an SVG"
+    );
+    let svg = |text: &str| {
+        use base64::Engine;
+        format!(
+            "data:image/svg+xml;base64,{}",
+            base64::prelude::BASE64_STANDARD.encode(text)
+        )
+    };
+    assert_eq!(
+        logo_size(&svg("<svg xmlns='http://www.w3.org/2000/svg'/>")),
+        Some(41)
+    );
+    assert_eq!(
+        logo_size(&svg("<svg><script>alert(1)</script></svg>")),
+        None
+    );
     assert_eq!(logo_size("data:image/png;base64,not base64"), None);
     assert_eq!(logo_size("https://example.com/logo.png"), None);
+}
+
+#[test]
+fn svg_logos_with_anything_active_or_remote_are_refused() {
+    use base64::Engine;
+    let svg = |text: &str| {
+        format!(
+            "data:image/svg+xml;base64,{}",
+            base64::prelude::BASE64_STANDARD.encode(text)
+        )
+    };
+    let ns = "xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink='http://www.w3.org/1999/xlink'";
+    let clean = format!(
+        "<SVG {ns} viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" fill=\"#123\"/><text>Online</text></SVG>"
+    );
+    assert!(
+        logo_size(&svg(&clean)).is_some(),
+        "namespaces and words like Online are fine"
+    );
+    assert!(
+        caliper_reporter::logo_from_bytes(clean.as_bytes()).is_ok(),
+        "<SVG in capitals"
+    );
+
+    for hostile in [
+        format!("<svg {ns}><foreignObject><div>x</div></foreignObject></svg>"),
+        format!("<!DOCTYPE svg [<!ENTITY x SYSTEM \"file:///etc/passwd\">]><svg {ns}>&x;</svg>"),
+        format!("<svg {ns} onload=\"alert(1)\"/>"),
+        format!("<svg {ns}><rect ONERROR = 'x'/></svg>"),
+        format!("<svg {ns}><use xlink:href=\"#a\"/></svg>"),
+        format!("<svg {ns}><image href=\"https://tracker.example/p.png\"/></svg>"),
+        format!("<svg {ns}><style>@import url(http://evil.example/a.css);</style></svg>"),
+        format!("<svg {ns}><script>alert(1)</script></svg>"),
+    ] {
+        assert_eq!(logo_size(&svg(&hostile)), None, "{hostile}");
+        assert!(
+            caliper_reporter::logo_from_bytes(hostile.as_bytes()).is_err(),
+            "{hostile}"
+        );
+        assert!(
+            caliper_reporter::svg_problem(&hostile).is_some(),
+            "{hostile}"
+        );
+    }
+}
+
+#[test]
+fn a_logo_over_the_limit_is_refused_wherever_it_comes_from() {
+    use base64::Engine;
+    let max = caliper_reporter::MAX_LOGO_BYTES;
+    let png = |size: usize| {
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.resize(size, 0);
+        format!(
+            "data:image/png;base64,{}",
+            base64::prelude::BASE64_STANDARD.encode(bytes)
+        )
+    };
+    assert_eq!(logo_size(&png(max)), Some(max));
+    // A project file or profile written by hand can't get a larger one in.
+    assert_eq!(logo_size(&png(max + 1)), None);
+    let mut project = project(vec![]);
+    project.report.logo = Some(png(max + 1));
+    assert!(!simple(&project).contains("<img"));
 }
 
 #[test]
@@ -351,6 +464,7 @@ fn whole_client() -> AssessmentProject {
             lookups: vec![lookup],
             dkim_selectors: vec![],
             subdomains: vec!["shop.example.com".into()],
+            certificates: None,
             inconclusive: vec![],
             coverage_warnings: vec!["DKIM is unknown.".into()],
             web: vec![],
@@ -392,7 +506,6 @@ fn the_simple_report_explains_and_the_technical_one_proves() {
     let (simple, technical) = (simple(&project), html(&project));
     for report in [&simple, &technical] {
         assert!(report.contains("https://example.com, example.com, 192.168.1.0/24"));
-        assert!(report.contains("TXT record of _dmarc.example.com"));
         assert!(report.contains("DKIM is unknown."));
         assert!(report.contains("9.8"));
         // Caliper reports what is wrong, never how to fix it.
@@ -400,6 +513,8 @@ fn the_simple_report_explains_and_the_technical_one_proves() {
             assert!(!report.contains(forbidden), "{forbidden}");
         }
     }
+    assert!(technical.contains("TXT record of _dmarc.example.com"));
+    assert!(!simple.contains("TXT record of _dmarc.example.com"));
     assert!(simple.contains("Browsers may guess file types on this site"));
     assert!(simple.contains("could be run as a program"));
     for detail in ["CVSS:3.1/", "CWE-", "Responses omit", "DNS records of"] {
@@ -500,4 +615,175 @@ fn attack_chains_and_exploited_vulnerabilities_lead_the_summary() {
     // Without the second part there is no chain, and no empty heading.
     project.findings.truncate(1);
     assert!(!simple(&project).contains("Attack chains"));
+}
+
+/// Every asset a report embeds is in the document itself.
+fn self_contained(html: &str) {
+    assert!(html.contains("default-src 'none'"));
+    for remote in ["src=\"http", "url(http", "href=\"//", "@import"] {
+        assert!(!html.contains(remote), "{remote}");
+    }
+    assert!(!html.contains("<script"));
+}
+
+#[test]
+fn the_score_chains_and_compliance_lead_both_reports() {
+    let mut vulnerable = finding("wordpress.vulnerable#plugin-x", Some(CRITICAL));
+    vulnerable.known_exploited = vec!["CVE-2020-35489".into()];
+    let mut users = finding("wordpress.user-list", Some(LOW));
+    for item in [&mut vulnerable, &mut users] {
+        item.asset = Some("https://example.com".into());
+        item.id = format!("{}@https://example.com", item.id);
+    }
+    let mut project = project(vec![vulnerable, users]);
+    scanned(&mut project, scan(200));
+    let posture = project.posture().unwrap();
+    assert_eq!(
+        posture.grade,
+        caliper_core::Grade::D,
+        "capped by the KEV finding"
+    );
+
+    for (style, report) in [
+        (Style::Simple, simple(&project)),
+        (Style::Technical, html(&project)),
+    ] {
+        self_contained(&report);
+        let summary = report.split("Detailed findings").next().unwrap();
+        assert!(summary.contains("Security posture score"));
+        assert!(summary.contains(&format!(
+            "{}<span class=\"outof\">/100</span>",
+            posture.score
+        )));
+        assert!(summary.contains("Grade capped at D"));
+        for pillar in caliper_core::Pillar::ALL {
+            assert!(
+                summary.contains(&pillar.name().replace('&', "&amp;")),
+                "{style:?}"
+            );
+        }
+        assert!(summary.contains("Not assessed"), "no domain was checked");
+        // The chain as a diagram, labelled with the finding numbers.
+        assert!(summary.contains("<svg class=\"chain-diagram\""));
+        assert!(summary.contains("F-01 · Critical"));
+        assert!(summary.contains("BUSINESS IMPACT"));
+        // The compliance matrix cites findings by number.
+        assert!(report.contains("Compliance readiness overview"));
+        assert!(report.contains("OWASP Top 10 (2021)"));
+        assert!(report.contains("India DPDP Act 2023"));
+        assert!(report.contains("ISO/IEC 27001:2022 Annex A"));
+        assert!(report.contains(">#F-01</a>"));
+        assert!(report.contains("At Risk"));
+    }
+    assert!(simple(&project).contains("<section class=\"compliance compact\">"));
+    assert!(html(&project).contains("<section class=\"compliance full\">"));
+    let css = simple(&project);
+    assert!(css.contains(".compliance.compact { break-inside: avoid; }"));
+    assert!(css.contains(".matrix td:last-child a { white-space: nowrap; }"));
+    let rows = |report: &str| report.matches("<span class=\"readiness").count();
+    assert_eq!(rows(&simple(&project)), 5, "one row per framework");
+    assert!(
+        rows(&html(&project)) > 20,
+        "every control in the technical report"
+    );
+    // The cover states the grade too.
+    assert!(simple(&project).contains("<dt>Security posture</dt>"));
+}
+
+#[test]
+fn several_websites_get_an_asset_risk_overview() {
+    let mut project = project(vec![]);
+    let target = project.websites[0].target.clone();
+    project.record_scan(
+        target.clone(),
+        scan(200),
+        vec![finding("headers.csp", Some(CRITICAL))],
+    );
+    let heading = "<h3>Asset risk overview</h3>";
+    assert!(
+        !simple(&project).contains(heading),
+        "one website needs none"
+    );
+
+    let other = ScanTarget::new(
+        "https://shop.example.com/".parse().unwrap(),
+        target.authorization().clone(),
+    )
+    .unwrap();
+    project.record_scan(other, scan(200), vec![]);
+    let report = simple(&project);
+    assert!(report.contains(heading));
+    let table = report.split(heading).nth(1).unwrap();
+    let table = table.split("</table>").next().unwrap();
+    assert!(table.contains(">example.com<") && table.contains(">shop.example.com<"));
+    assert!(table.contains(">100<"), "the clean site scores 100");
+    assert!(
+        table.contains("href=\"#F-01\""),
+        "the other links its worst finding"
+    );
+}
+
+#[test]
+fn the_certificate_proves_each_fix_with_its_dates_and_a_digest() {
+    let mut project = project(vec![]);
+    let target = project.websites[0].target.clone();
+    let mut first = scan(200);
+    first.finished_at = "2026-01-02T10:00:00Z".parse().unwrap();
+    let mut second = scan(200);
+    second.finished_at = "2026-01-20T10:00:00Z".parse().unwrap();
+    let issue = |id: &str, vector| Finding {
+        evidence: vec![Evidence::automated(
+            "https://example.com/".parse::<url::Url>().unwrap(),
+            "seen",
+        )],
+        ..finding(id, Some(vector))
+    };
+    project.record_scan(
+        target.clone(),
+        first,
+        vec![issue("headers.csp", CRITICAL), issue("cookies.flags", LOW)],
+    );
+    project.record_scan(target, second, vec![issue("cookies.flags", LOW)]);
+
+    let proof = caliper_reporter::render_proof(&project, Utc::now());
+    self_contained(&proof);
+    assert!(proof.contains("Security Verification Certificate"));
+    assert!(proof.contains("Before remediation") && proof.contains("After verification"));
+    let before = project.posture_before().unwrap();
+    let after = project.posture().unwrap();
+    assert!(after.score > before.score);
+    assert!(proof.contains(&format!(
+        "improved from {} ({}) to {} ({})",
+        before.score, before.grade, after.score, after.grade
+    )));
+    let shown = |id: &str| {
+        let finding = project
+            .findings
+            .iter()
+            .find(|f| f.id.starts_with(id))
+            .unwrap();
+        caliper_core::advice::plain(finding).map_or(finding.title.clone(), |p| p.title.to_owned())
+    };
+    let fixed = proof.split("Findings verified as fixed").nth(1).unwrap();
+    let fixed = fixed.split("</table>").next().unwrap();
+    assert!(fixed.contains(&shown("headers.csp")), "{fixed}");
+    assert!(fixed.contains("2 Jan 2026 10:00"), "first seen");
+    assert!(fixed.contains("20 Jan 2026 10:00"), "verified fixed");
+    assert!(
+        !fixed.contains(&shown("cookies.flags")),
+        "still open, so not in the fixed table"
+    );
+    assert!(proof.contains("Still open"));
+    assert!(proof.contains("Test Auditor"), "the authorization");
+
+    let digest = caliper_reporter::proof_digest(&project);
+    let grouped: Vec<String> = digest
+        .as_bytes()
+        .chunks(8)
+        .map(|chunk| String::from_utf8(chunk.to_vec()).unwrap())
+        .collect();
+    assert!(proof.contains(&grouped.join(" ")));
+    // The digest doesn't depend on when it is printed.
+    let later = caliper_reporter::render_proof(&project, Utc::now() + chrono::TimeDelta::days(3));
+    assert!(later.contains(&grouped.join(" ")));
 }

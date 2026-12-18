@@ -34,6 +34,7 @@ fn project(headers: &[(&str, &str)], check: &str, key: Option<&str>) -> Assessme
         software: Vec::new(),
         discovered: Default::default(),
         cloud: Vec::new(),
+        authenticated: false,
     };
     let mut project = AssessmentProject::empty("Review", "Client");
     project.record_scan(target, scan, vec![Finding::automated(check, key, "Title")]);

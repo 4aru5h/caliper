@@ -114,6 +114,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
         let findings = FileUploadCheck.run(&target, &scan);
         assert_eq!(findings.len(), 1);

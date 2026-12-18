@@ -141,6 +141,7 @@ mod tests {
             software: Vec::new(),
             discovered: Default::default(),
             cloud: Vec::new(),
+            authenticated: false,
         };
         let found = EmailAddressCheck.run(&target, &scan);
         assert_eq!(found.len(), 1);
